@@ -2552,6 +2552,7 @@
       body.innerHTML =
         '<div class="room-hint" style="margin-top:0">创建房间后，把<b>房间号</b>或<b>链接</b>发给同事 —— 对方打开链接或输入房间号，就能<b>实时</b>看到登记进度，也可以一起标记。无需注册登录。</div>' +
         '<div class="room-btns"><button class="btn-primary" id="roomCreate">创建共享房间</button></div>' +
+        '<div class="room-hint" style="text-align:center">安卓用户不想装软件？直接发链接就行。想装也可以 <a href="' + SHARE_ORIGIN + '/rollcall.apk" style="color:var(--primary);font-weight:600">下载 APK 安装包</a></div>' +
         '<div class="room-sep">或加入别人的房间</div>' +
         '<div class="room-link-row"><input type="text" id="roomJoinInput" maxlength="6" placeholder="输入 6 位房间号" style="font-size:14px;letter-spacing:.18em;text-transform:uppercase;"><button id="roomJoin">加入</button></div>' +
         '<div class="room-hint">房间号是唯一凭证，请只分享给需要的人。未加入房间时，数据只保存在本机。</div>';
@@ -2601,7 +2602,8 @@
         '</div>' +
         '<div class="room-btns"><button id="roomRefresh">立即同步</button><button id="roomLeave">退出房间</button></div>' +
         '<div class="room-btns"><button id="roomDelete" style="flex:1;color:var(--danger)">删除云端房间</button></div>' +
-        '<div class="room-hint">退出房间只断开同步，本机数据保留；删除房间会清空云端数据，所有人都会退出。</div>';
+        '<div class="room-hint">退出房间只断开同步，本机数据保留；删除房间会清空云端数据，所有人都会退出。</div>' +
+        '<div class="room-hint" style="text-align:center">对方用安卓手机？把这个也发给他：<a href="' + SHARE_ORIGIN + '/rollcall.apk" style="color:var(--primary);font-weight:600">APK 安装包下载</a></div>';
       body.querySelector('#roomCopyLink').onclick = function(){ copyText(link, '链接已复制，发给同事即可'); };
       body.querySelector('#roomCopyCode').onclick = function(){ copyText(code, '房间号已复制：' + code); };
       body.querySelector('#roomRefresh').onclick = function(){ pullRoom(); pushRoom(); toast('已触发同步'); };
