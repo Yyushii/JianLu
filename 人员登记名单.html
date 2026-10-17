@@ -1,0 +1,1575 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>人员登记名单</title>
+<style>
+  *{box-sizing:border-box;}
+  :root{
+    --bg:#f2f5fa;
+    --card:#ffffff;
+    --line:#e6eaf2;
+    --text:#1f2937;
+    --muted:#6b7280;
+    --primary:#2563eb;
+    --primary-soft:#eaf1ff;
+    --ok:#16a34a;
+    --ok-soft:#eaf8f0;
+    --warn:#ea580c;
+    --warn-soft:#fff3ea;
+    --danger:#dc2626;
+    --radius:16px;
+  }
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);color:var(--text);
+    font-family:"Microsoft YaHei","PingFang SC","Hiragino Sans GB",system-ui,-apple-system,"Segoe UI",sans-serif;
+    font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased;
+    padding-bottom:130px;
+  }
+  .app{max-width:960px;margin:0 auto;padding:18px 16px 0;}
+
+  /* ---------- 顶部条：只放三个统计 ---------- */
+  .topbar{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:12px 14px;box-shadow:0 2px 10px rgba(24,39,75,.05);
+  }
+  .pills{display:flex;gap:10px;}
+  .pill{
+    flex:1;border-radius:14px;padding:9px 10px 10px;text-align:center;
+    border:1px solid var(--line);background:#fbfcfe;min-width:0;
+  }
+  .pill .k{display:block;font-size:13px;color:var(--muted);line-height:1.3;font-weight:600;}
+  .pill .v{display:block;font-size:32px;font-weight:800;line-height:1.15;letter-spacing:.5px;}
+  .pill.total .v{color:var(--primary);}
+  .pill.done{background:var(--ok-soft);border-color:#d6f0e0;} .pill.done .v{color:var(--ok);}
+  .pill.undone{background:var(--warn-soft);border-color:#fbe0cd;} .pill.undone .v{color:var(--warn);}
+  .saverow{display:flex;align-items:center;gap:12px;margin:10px 2px 0;}
+  .bar{flex:1;height:7px;border-radius:99px;background:#e8edf5;overflow:hidden;}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#22c55e,#16a34a);transition:width .35s;}
+  .savetip{font-size:11.5px;color:#9aa4b2;white-space:nowrap;display:flex;align-items:center;gap:5px;}
+  .savetip i{width:6px;height:6px;border-radius:50%;background:#c3cbd8;display:inline-block;}
+  .savetip.saving{color:var(--primary);} .savetip.saving i{background:var(--primary);animation:blink .9s infinite;}
+  .savetip.saved{color:var(--ok);} .savetip.saved i{background:var(--ok);}
+  .savetip.fail{color:var(--danger);} .savetip.fail i{background:var(--danger);}
+  @keyframes blink{50%{opacity:.3;}}
+
+  /* ---------- 卡片 ---------- */
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:0 2px 10px rgba(24,39,75,.05);margin-top:14px;
+  }
+  .card-head{
+    padding:12px 18px;border-bottom:1px solid #f0f3f8;display:flex;align-items:center;
+    justify-content:space-between;gap:10px;flex-wrap:wrap;
+  }
+  .card-head h2{margin:0;font-size:14.5px;font-weight:700;}
+  .card-head .sub{font-size:12.5px;color:var(--muted);}
+  .card-body{padding:14px 18px;}
+
+  /* ---------- 控件 ---------- */
+  button{font-family:inherit;font-size:14px;cursor:pointer;border-radius:10px;border:1px solid var(--line);
+    background:#fff;color:var(--text);padding:8px 13px;transition:.16s;white-space:nowrap;}
+  button:hover{border-color:#c7d2e4;background:#f8fafc;}
+  button:active{transform:translateY(1px);}
+  .btn-primary{background:var(--primary);border-color:var(--primary);color:#fff;}
+  .btn-primary:hover{background:#1d4ed8;border-color:#1d4ed8;}
+  .btn-sm{padding:6px 11px;font-size:13px;border-radius:9px;}
+  .btn-ghost{border-style:dashed;color:var(--muted);}
+  .row{display:flex;gap:9px;flex-wrap:wrap;align-items:center;}
+  .row .spacer{flex:1;}
+  input[type=text],textarea{
+    font-family:inherit;font-size:14px;color:var(--text);width:100%;
+    border:1px solid var(--line);background:#fbfcfe;border-radius:10px;padding:9px 12px;outline:none;transition:.16s;
+  }
+  input[type=text]:focus,textarea:focus{border-color:var(--primary);background:#fff;box-shadow:0 0 0 3px rgba(37,99,235,.12);}
+  label.inline{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);cursor:pointer;}
+
+  /* ---------- 全屏子页面：粘贴名单自动识别 ---------- */
+  .page{
+    position:fixed;inset:0;z-index:90;background:var(--bg);
+    display:none;flex-direction:column;
+  }
+  .page.show{display:flex;}
+  .page-head{
+    display:flex;align-items:center;gap:12px;padding:12px 16px;flex:none;
+    background:var(--card);border-bottom:1px solid var(--line);
+  }
+  .page-head h2{margin:0;font-size:16.5px;}
+  .page-head .sub{font-size:12.5px;color:var(--muted);}
+  .page-body{flex:1;display:flex;gap:14px;padding:14px 16px;min-height:0;}
+  .paste-main{flex:1;display:flex;flex-direction:column;gap:12px;min-width:0;}
+  #pasteBox{
+    flex:1.15;min-height:150px;resize:none;overflow-y:auto;
+    font-size:15.5px;line-height:1.7;padding:14px 16px;
+  }
+  .preview{flex:1;display:none;flex-direction:column;margin-top:0;min-height:130px;}
+  .preview.show{display:flex;}
+  .preview .head{font-size:13px;color:var(--muted);margin-bottom:8px;flex:none;font-weight:600;}
+  .preview .chips{
+    display:flex;flex-wrap:wrap;gap:8px;overflow-y:auto;align-content:flex-start;flex:1;
+    background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;
+  }
+  .pchip{background:var(--ok-soft);color:#15803d;border-radius:9px;padding:6px 12px;font-size:14.5px;font-weight:600;}
+  .pchip.dup{background:#f1f3f7;color:#9aa3af;text-decoration:line-through;}
+  .paste-side{
+    width:278px;flex:none;display:flex;flex-direction:column;gap:10px;
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px;box-shadow:0 2px 10px rgba(24,39,75,.05);overflow-y:auto;
+  }
+  .paste-side .side-title{font-size:13px;font-weight:700;color:var(--muted);}
+  .paste-side .side-info{font-size:13.5px;color:var(--muted);line-height:1.8;}
+  .paste-side .side-info b{color:var(--text);font-size:16px;}
+  .paste-side .side-actions{margin-top:auto;padding-top:12px;display:flex;flex-direction:column;gap:9px;}
+  .paste-side .side-actions button{width:100%;padding:11px;font-size:14.5px;}
+  .paste-side .side-actions .btn-primary{padding:13px;font-size:15.5px;font-weight:700;}
+  .paste-hint{font-size:12.5px;color:#9aa4b2;line-height:1.7;}
+
+  /* ---------- 名单区 ---------- */
+  .listbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:12px 18px;border-bottom:1px solid #f0f3f8;}
+  .search-wrap{position:relative;flex:1;min-width:200px;}
+  .search-wrap input{padding-left:34px;}
+  .search-wrap .ico{position:absolute;left:11px;top:50%;transform:translateY(-50%);font-size:13px;opacity:.6;}
+  .tabs{display:inline-flex;background:#eef1f7;border-radius:10px;padding:3px;gap:2px;}
+  .tabs button{border:none;background:transparent;padding:6px 13px;border-radius:8px;font-size:13.5px;color:var(--muted);}
+  .tabs button.active{background:#fff;color:var(--primary);font-weight:700;box-shadow:0 1px 4px rgba(24,39,75,.12);}
+  #list{display:flex;flex-wrap:wrap;gap:10px;padding:18px;min-height:210px;align-content:flex-start;}
+  .chip{
+    display:inline-flex;align-items:center;gap:9px;border:1px solid #cddcf5;
+    background:linear-gradient(180deg,#ffffff,#f4f8ff);
+    border-radius:12px;padding:9px 10px 9px 12px;cursor:pointer;transition:.16s;user-select:none;
+    box-shadow:0 1px 3px rgba(24,39,75,.06);
+  }
+  .chip:hover{border-color:var(--primary);box-shadow:0 4px 12px rgba(24,39,75,.12);transform:translateY(-1px);}
+  .chip .idx{font-size:11.5px;color:#aab3c0;font-weight:400;}
+  .chip .name{font-size:16.5px;font-weight:700;color:#1f2937;word-break:break-all;}
+  /* 左侧圆圈：点击切换登记状态 */
+  .chip .cb{
+    width:22px;height:22px;border-radius:50%;flex:none;position:relative;
+    border:2px solid #c3ccd9;background:#fff;transition:.15s;
+  }
+  .chip .cb::after{
+    content:'';position:absolute;left:50%;top:47%;width:10px;height:5.5px;
+    border-left:2.5px solid #fff;border-bottom:2.5px solid #fff;
+    transform:translate(-50%,-50%) rotate(-45deg);opacity:0;transition:.15s;
+  }
+  .chip:hover .cb{border-color:var(--primary);}
+  .chip.done{background:#f4f6f9;border-color:#e4e8ee;box-shadow:none;}
+  .chip.done:hover{border-color:#c9d2de;}
+  .chip.done .cb{background:var(--ok);border-color:var(--ok);}
+  .chip.done .cb::after{opacity:1;}
+  .chip.done .name{color:#9aa3af;text-decoration:line-through;text-decoration-thickness:1.5px;font-weight:600;}
+  .chip mark{background:#fff3b8;color:inherit;border-radius:3px;padding:0 1px;}
+  .chip .del{
+    border:none;background:#f1f3f7;color:#9aa3af;border-radius:7px;width:24px;height:24px;
+    font-size:15px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
+    padding:0;flex:none;transition:.15s;
+  }
+  .chip .del:hover{background:#fee2e2;color:var(--danger);}
+  .chip.next{border-color:var(--primary);box-shadow:0 0 0 3px rgba(37,99,235,.20);}
+  .switch{
+    display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);
+    border:1px solid var(--line);background:#fff;padding:6px 11px;border-radius:9px;cursor:pointer;font-family:inherit;
+  }
+  .switch:hover{background:#f8fafc;color:var(--text);}
+  .switch.on{background:#eaf1ff;border-color:#bcd0f7;color:var(--primary);font-weight:700;}
+  .filehint{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.5;}
+  .empty{
+    text-align:center;color:var(--muted);padding:40px 10px;font-size:14px;width:100%;
+    border:1px dashed var(--line);border-radius:12px;background:#fbfcfe;
+  }
+  .empty b{color:var(--text);}
+
+  /* ---------- 底部 dock ---------- */
+  .dock{
+    position:fixed;left:50%;bottom:18px;transform:translateX(-50%);
+    background:rgba(255,255,255,.97);backdrop-filter:blur(10px);
+    border:1px solid var(--line);border-radius:18px;box-shadow:0 14px 36px rgba(17,24,39,.20);
+    display:flex;align-items:stretch;gap:2px;padding:7px;z-index:60;
+    max-width:calc(100vw - 20px);overflow-x:auto;scrollbar-width:none;
+  }
+  .dock::-webkit-scrollbar{display:none;}
+  .dock-group{display:flex;align-items:stretch;gap:2px;}
+  .dock-sep{width:1px;background:var(--line);margin:6px 5px;flex:none;}
+  .dock-btn{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    border:none;background:transparent;padding:6px 11px;border-radius:13px;
+    font-size:11.5px;color:var(--muted);min-width:56px;line-height:1.2;position:relative;
+  }
+  .dock-btn:hover{background:#eef3fb;color:var(--primary);}
+  .dock-btn:active{background:#e3ebf8;}
+  .dock-btn svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;
+    stroke-linecap:round;stroke-linejoin:round;}
+  .dock-btn .caret{position:absolute;top:2px;right:6px;font-size:9px;opacity:.55;}
+  .dock-btn.accent{color:var(--primary);}
+
+  /* ---------- 弹出菜单 ---------- */
+  .pop{
+    position:fixed;z-index:120;display:none;min-width:210px;
+    background:#fff;border:1px solid var(--line);border-radius:13px;padding:6px;
+    box-shadow:0 16px 40px rgba(17,24,39,.20);animation:pop .15s ease;
+  }
+  .pop.show{display:block;}
+  @keyframes pop{from{transform:translateY(6px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+  .pop button{
+    display:flex;align-items:center;gap:10px;width:100%;border:none;background:transparent;
+    padding:9px 10px;border-radius:9px;font-size:14px;text-align:left;color:var(--text);
+  }
+  .pop button:hover{background:#f2f6fc;color:var(--primary);}
+  .pop button.danger,.pop button.danger:hover{color:var(--danger);}
+  .pop button.danger:hover{background:#fef2f2;}
+  .pop button svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;
+    stroke-linecap:round;stroke-linejoin:round;flex:none;}
+  .pop .sep{height:1px;background:var(--line);margin:5px 8px;}
+  .pop .pop-title{font-size:11.5px;color:var(--muted);padding:4px 10px 6px;}
+
+  /* ---------- 弹窗 ---------- */
+  .mask{
+    position:fixed;inset:0;background:rgba(17,24,39,.45);backdrop-filter:blur(2px);
+    display:none;align-items:center;justify-content:center;z-index:150;padding:20px;
+  }
+  .mask.show{display:flex;}
+  .dialog{background:#fff;border-radius:16px;padding:22px;max-width:420px;width:100%;
+    box-shadow:0 20px 50px rgba(17,24,39,.28);animation:pop .18s ease;}
+  .dialog h3{margin:0 0 10px;font-size:17px;}
+  .dialog .body{margin:0 0 18px;color:var(--muted);font-size:14px;}
+  .dialog .body b{color:var(--text);}
+  .dialog .body input{margin-top:8px;}
+  .dialog .foot{justify-content:flex-end;}
+  .field{margin-bottom:12px;}
+  .field label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:5px;}
+
+  /* ---------- Toast ---------- */
+  #toast{
+    position:fixed;left:50%;bottom:110px;transform:translate(-50%,16px);
+    background:#111827;color:#fff;padding:10px 14px;border-radius:10px;font-size:14px;
+    opacity:0;transition:.25s;pointer-events:none;z-index:200;max-width:82vw;text-align:center;
+    box-shadow:0 8px 24px rgba(0,0,0,.2);display:flex;align-items:center;gap:12px;
+  }
+  #toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto;}
+  #toast .act{
+    background:rgba(255,255,255,.18);border:none;color:#fff;padding:5px 12px;
+    border-radius:8px;font-size:13px;font-family:inherit;cursor:pointer;white-space:nowrap;
+  }
+  #toast .act:hover{background:var(--primary);}
+
+  .foot-note{text-align:center;color:#a3adbb;font-size:12px;margin-top:18px;}
+  .kbd{background:#eef1f7;border:1px solid var(--line);border-radius:5px;padding:0 5px;font-size:11.5px;color:var(--muted);}
+
+  @media (max-width:620px){
+    .pill{padding:7px 8px 8px;}
+    .pill .k{font-size:12px;}
+    .pill .v{font-size:26px;}
+    .dock-btn{min-width:50px;padding:6px 8px;font-size:11px;}
+    .dock-btn svg{width:19px;height:19px;}
+    #list{padding:14px;}
+    .chip .name{font-size:15.5px;}
+  }
+  @media (max-width:720px){
+    /* 窄屏：侧边操作栏挪到页面最底部，主按钮压在最下面 */
+    .page-body{flex-direction:column;padding:12px;gap:10px;}
+    .paste-side{width:auto;padding:12px 14px;gap:8px;}
+    .paste-side .side-info{display:none;}
+    .paste-side .side-actions{margin-top:0;padding-top:0;flex-direction:row;flex-wrap:wrap;}
+    .paste-side .side-actions button{flex:1;min-width:44%;padding:10px;font-size:14px;}
+    .paste-side .side-actions .btn-primary{flex:1 1 100%;padding:12px;font-size:15px;}
+    #pasteBox{min-height:120px;flex:1.2;}
+    .preview{min-height:110px;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- 顶部：三项统计 -->
+  <div class="topbar">
+    <div class="pills">
+      <div class="pill total"><span class="k">总人数</span><span class="v" id="cTotal">0</span></div>
+      <div class="pill done"><span class="k" id="kDone">已登记</span><span class="v" id="cDone">0</span></div>
+      <div class="pill undone"><span class="k" id="kUndone">未登记</span><span class="v" id="cUndone">0</span></div>
+    </div>
+  </div>
+  <div class="saverow">
+    <div class="bar"><i id="barDone"></i></div>
+    <span class="savetip" id="saveTip"><i></i><span id="saveTipText">自动保存已开启</span></span>
+  </div>
+
+  <!-- 名单：主区域 -->
+  <div class="card">
+    <div class="listbar">
+      <div class="search-wrap">
+        <span class="ico">🔍</span>
+        <input type="text" id="search" placeholder="姓名或拼音首字母查找，如 张 / zs / zhangsan">
+      </div>
+      <div class="tabs">
+        <button data-filter="all" class="active">全部</button>
+        <button data-filter="done" id="tabDone">仅已登记</button>
+        <button data-filter="undone" id="tabUndone">仅未登记</button>
+      </div>
+      <button class="switch" id="btnRoll" title="未登记自动排最前，点完一人自动跳到下一个">⚡ 快速点名</button>
+      <span class="sub" id="listCount" style="color:var(--muted);font-size:12.5px;"></span>
+    </div>
+    <div id="list"></div>
+  </div>
+
+  <div class="foot-note">数据保存在本机浏览器 · 快捷键 <span class="kbd">Ctrl/⌘ + F</span> 查找 · <span class="kbd">Ctrl/⌘ + Z</span> 撤销</div>
+</div>
+
+<!-- 全屏子页面：粘贴名单自动识别（从底部「导入」进入） -->
+<div class="page" id="pastePage">
+  <div class="page-head">
+    <button class="btn-sm" id="pasteBack" type="button">← 返回</button>
+    <h2>粘贴名单自动识别</h2>
+    <span class="sub">支持换行 / 逗号 / 顿号 / 分号 / 空格，自动去掉序号</span>
+    <span style="flex:1"></span>
+    <button class="btn-sm" id="pasteDone" type="button">完成</button>
+  </div>
+  <div class="page-body">
+    <div class="paste-main">
+      <textarea id="pasteBox" placeholder="把名单粘贴到这里 —— 每行一个，或用逗号、顿号、空格分隔&#10;例如：张三、李四、王五&#10;或：1. 赵六   2. 孙七"></textarea>
+      <div class="preview" id="preview">
+        <div class="head" id="previewHead"></div>
+        <div class="chips" id="previewChips"></div>
+      </div>
+    </div>
+    <aside class="paste-side">
+      <div class="side-title">识别结果</div>
+      <div class="side-info" id="pasteInfo">粘贴姓名后，这里实时显示识别结果</div>
+      <div class="paste-hint">已存在的人员会自动跳过；需要加入重名时请打开「允许重复姓名」。识别并添加后不会关闭本页，可继续粘贴下一批。</div>
+      <div class="side-actions">
+        <button class="btn-primary" id="btnAddAll" type="button">识别并添加全部</button>
+        <label class="inline" style="justify-content:center;"><input type="checkbox" id="allowDup" style="width:auto;"> 允许重复姓名</label>
+        <button id="btnClearPaste" type="button">清空输入</button>
+        <button class="btn-ghost" id="btnDemo" type="button">填入示例名单</button>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- 底部 dock -->
+<div class="dock" id="dock">
+  <div class="dock-group">
+    <button class="dock-btn accent" data-menu="import">
+      <svg viewBox="0 0 24 24"><path d="M12 3v11M8 11l4 4 4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+      <span>导入</span><span class="caret">▲</span>
+    </button>
+    <button class="dock-btn" data-menu="mark">
+      <svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>
+      <span>标记</span><span class="caret">▲</span>
+    </button>
+  </div>
+  <div class="dock-sep"></div>
+  <div class="dock-group">
+    <button class="dock-btn" data-menu="copy">
+      <svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg>
+      <span>复制</span><span class="caret">▲</span>
+    </button>
+    <button class="dock-btn" data-menu="share">
+      <svg viewBox="0 0 24 24"><path d="M12 16V4M8 8l4-4 4 4"/><path d="M4 14v4a2 2 0 002 2h12a2 2 0 002-2v-4"/></svg>
+      <span>分享</span><span class="caret">▲</span>
+    </button>
+  </div>
+  <div class="dock-sep"></div>
+  <div class="dock-group">
+    <button class="dock-btn" data-menu="more">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.6M12 18.9v2.6M4.4 4.4l1.9 1.9M17.7 17.7l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.4 19.6l1.9-1.9M17.7 6.3l1.9-1.9"/></svg>
+      <span>设置</span><span class="caret">▲</span>
+    </button>
+  </div>
+</div>
+
+<div class="pop" id="pop"></div>
+<div class="mask" id="mask"><div class="dialog" id="dialog"></div></div>
+<div id="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+  var STORE_KEY = 'rollcall_people_v1';
+  var DEFAULTS = { doneLabel:'已登记', undoneLabel:'未登记' };
+
+  var state = {
+    people: [],
+    doneLabel: DEFAULTS.doneLabel,
+    undoneLabel: DEFAULTS.undoneLabel,
+    filter: 'all',
+    search: ''
+  };
+  var parsed = [];
+  var undoStack = [];
+  var rollMode = false;
+  var $ = function(id){ return document.getElementById(id); };
+
+  /* ---------- 撤销栈 ---------- */
+  function pushUndo(){
+    undoStack.push({
+      people: state.people.map(function(p){ return { id:p.id, name:p.name, done:p.done }; }),
+      doneLabel: state.doneLabel,
+      undoneLabel: state.undoneLabel
+    });
+    if(undoStack.length > 40) undoStack.shift();
+  }
+  function undo(){
+    if(!undoStack.length){ toast('没有可撤销的操作'); return; }
+    var s = undoStack.pop();
+    state.people = s.people;
+    state.doneLabel = s.doneLabel;
+    state.undoneLabel = s.undoneLabel;
+    save(); render();
+    toast('已撤销上一步（' + state.people.length + ' 人）');
+  }
+
+  /* ========== 存储 / 自动保存 ========== */
+  var STORE_OK = true;
+  var saveTimer = null;
+
+  function setSaveTip(cls, text){
+    var el = $('saveTip');
+    if(!el) return;
+    el.className = 'savetip ' + (cls || '');
+    $('saveTipText').textContent = text;
+  }
+  function stamp(t){
+    var d = new Date(t), pad = function(n){ return n < 10 ? '0'+n : ''+n; };
+    return pad(d.getMonth()+1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function snapshot(){
+    return {
+      v: 2,
+      people: state.people,
+      doneLabel: state.doneLabel,
+      undoneLabel: state.undoneLabel,
+      filter: state.filter,
+      search: state.search,
+      allowDup: $('allowDup') ? $('allowDup').checked : false,
+      draft: $('pasteBox') ? $('pasteBox').value : '',
+      rollMode: rollMode,
+      savedAt: Date.now()
+    };
+  }
+  function writeNow(){
+    try{
+      localStorage.setItem(STORE_KEY, JSON.stringify(snapshot()));
+      STORE_OK = true;
+      setSaveTip('saved', '已自动保存 ' + stamp(Date.now()));
+      return true;
+    }catch(e){
+      STORE_OK = false;
+      setSaveTip('fail', '自动保存失败，请用备份导出');
+      return false;
+    }
+  }
+  /* 自动保存：任何改动后 250ms 内落盘 */
+  function save(){
+    if(!STORE_OK) return;
+    setSaveTip('saving', '保存中…');
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(writeNow, 250);
+  }
+  function flush(){ if(saveTimer){ clearTimeout(saveTimer); saveTimer = null; } writeNow(); }
+
+  window.addEventListener('beforeunload', flush);
+  window.addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', function(){ if(document.hidden) flush(); });
+
+  /* 多标签页同步 */
+  window.addEventListener('storage', function(e){
+    if(e.key !== STORE_KEY || !e.newValue) return;
+    try{
+      var d = JSON.parse(e.newValue);
+      state.people = (d.people||[]).map(function(p,i){
+        return { id:p.id || ('p'+i+'_'+Math.random().toString(36).slice(2,7)),
+                 name:String(p.name||''), done:!!p.done };
+      }).filter(function(p){ return p.name; });
+      state.doneLabel = d.doneLabel || DEFAULTS.doneLabel;
+      state.undoneLabel = d.undoneLabel || DEFAULTS.undoneLabel;
+      render();
+      toast('已同步其他窗口的改动');
+    }catch(err){}
+  });
+
+  function applyData(d){
+    if(!d) return;
+    if(Array.isArray(d.people)){
+      state.people = d.people.map(function(p,i){
+        return { id:p.id || ('p'+i+'_'+Math.random().toString(36).slice(2,7)),
+                 name:String(p.name||''), done:!!p.done };
+      }).filter(function(p){ return p.name; });
+    }
+    state.doneLabel = d.doneLabel || DEFAULTS.doneLabel;
+    state.undoneLabel = d.undoneLabel || DEFAULTS.undoneLabel;
+  }
+  function load(){
+    var restored = false;
+    try{
+      var raw = localStorage.getItem(STORE_KEY);
+      if(raw){
+        var d = JSON.parse(raw);
+        applyData(d);
+        if(d.filter === 'done' || d.filter === 'undone') state.filter = d.filter;
+        if(typeof d.search === 'string') state.search = d.search;
+        if(typeof d.draft === 'string' && d.draft) $('pasteBox').value = d.draft;
+        if(typeof d.allowDup === 'boolean') $('allowDup').checked = d.allowDup;
+        if(typeof d.rollMode === 'boolean') rollMode = d.rollMode;
+        restored = true;
+        window.__lastSavedAt = d.savedAt || 0;
+      }
+      localStorage.setItem('__t', '1'); localStorage.removeItem('__t');
+    }catch(e){
+      STORE_OK = false;
+      setSaveTip('fail', '当前环境无法自动保存');
+    }
+    return restored;
+  }
+  function encodeData(){
+    var json = JSON.stringify({ p:state.people.map(function(x){ return [x.name, x.done?1:0]; }),
+                                d:state.doneLabel, u:state.undoneLabel });
+    return btoa(unescape(encodeURIComponent(json)));
+  }
+  function decodeData(b64){
+    var d = JSON.parse(decodeURIComponent(escape(atob(b64))));
+    return {
+      people: (d.p||[]).map(function(a,i){
+        return { id:'s'+i+'_'+Math.random().toString(36).slice(2,7), name:String(a[0]), done:a[1]===1 };
+      }),
+      doneLabel: d.d || DEFAULTS.doneLabel,
+      undoneLabel: d.u || DEFAULTS.undoneLabel
+    };
+  }
+  function resetView(){
+    state.filter = 'all'; state.search = '';
+    $('search').value = '';
+    document.querySelectorAll('.tabs button').forEach(function(x){
+      x.classList.toggle('active', x.dataset.filter === 'all');
+    });
+  }
+  /* 备份文件（自动保存不可用或换设备时使用） */
+  function fileStamp(){
+    var d = new Date(), pad = function(n){ return n < 10 ? '0'+n : ''+n; };
+    return d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes());
+  }
+  function exportBackup(){
+    markBackup();
+    downloadBlob(new Blob([JSON.stringify(snapshot(), null, 2)], { type:'application/json' }),
+                 '人员登记名单_备份_' + fileStamp() + '.json');
+    if(!isNative()) toast('备份文件已导出');
+  }
+  function importBackup(){
+    var inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = '.json,application/json,text/plain,*/*';
+    inp.onchange = function(){
+      var f = inp.files && inp.files[0];
+      if(!f) return;
+      var r = new FileReader();
+      r.onload = function(){
+        var d;
+        try{ d = JSON.parse(r.result); }catch(e){ toast('文件格式不正确'); return; }
+        if(!d || !Array.isArray(d.people)){ toast('不是有效的名单备份'); return; }
+        confirmDlg('导入备份', '备份含 <b>' + d.people.length + '</b> 人，导入将覆盖当前名单（' + state.people.length + ' 人）。是否继续？', '导入')
+          .then(function(ok){
+            if(!ok) return;
+            pushUndo();
+            applyData(d); resetView(); render(); flush();
+            toast('已导入备份（' + state.people.length + ' 人）', { label:'撤销', fn:undo });
+          });
+      };
+      r.readAsText(f);
+    };
+    inp.click();
+  }
+
+  /* ---------- 原生（APK）桥接 ---------- */
+  function isNative(){ return !!(window.Android && window.Android.saveBase64); }
+  function downloadBlob(blob, filename){
+    if(isNative()){
+      var r = new FileReader();
+      r.onload = function(){
+        window.Android.saveBase64(String(r.result).split(',')[1] || '', filename);
+        toast('已保存到下载目录：' + filename);
+      };
+      r.readAsDataURL(blob);
+      return;
+    }
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 3000);
+  }
+  function downloadText(text, filename, mime){
+    downloadBlob(new Blob([text], { type: (mime || 'text/plain') + ';charset=utf-8' }), filename);
+  }
+
+  /* ---------- 备份时间记录 ---------- */
+  function markBackup(){ try{ localStorage.setItem(STORE_KEY + '_backup', String(Date.now())); }catch(e){} }
+  function lastBackupAt(){ try{ return parseInt(localStorage.getItem(STORE_KEY + '_backup') || '0', 10) || 0; }catch(e){ return 0; } }
+
+  /* ---------- 导出 CSV ---------- */
+  function exportCsv(){
+    if(!state.people.length){ toast('名单为空'); return; }
+    markBackup();
+    downloadText(csvText(), '人员登记名单_' + fileStamp() + '.csv', 'text/csv');
+    toast('CSV 已导出（Excel 可直接打开）');
+  }
+
+  /* ---------- 表格文件导入 ---------- */
+  function splitDelim(line, d){
+    var out = [], cur = '', q = false;
+    for(var i = 0; i < line.length; i++){
+      var c = line[i];
+      if(c === '"'){ if(q && line[i+1] === '"'){ cur += '"'; i++; } else { q = !q; } }
+      else if(c === d && !q){ out.push(cur); cur = ''; }
+      else { cur += c; }
+    }
+    out.push(cur);
+    return out.map(function(s){ return s.trim(); });
+  }
+  function tableRows(text){
+    var lines = String(text).replace(/\r/g, '').split('\n').filter(function(l){ return l.trim(); });
+    if(!lines.length) return [];
+    var counts = [',', '\t', ';', '|'].map(function(d){
+      return { d: d, c: (lines[0].split(d).length - 1) + (lines.length > 1 ? (lines[1].split(d).length - 1) : 0) };
+    });
+    counts.sort(function(a, b){ return b.c - a.c; });
+    var d = counts[0].c > 0 ? counts[0].d : ',';
+    return lines.map(function(l){ return splitDelim(l, d); });
+  }
+  function colIndex(ref){
+    var n = 0;
+    for(var i = 0; i < ref.length; i++) n = n * 26 + (ref.charCodeAt(i) - 64);
+    return n - 1;
+  }
+  function xmlText(s){
+    return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"')
+      .replace(/&apos;/g,"'").replace(/&#(\d+);/g, function(m, c){ return String.fromCharCode(+c); })
+      .replace(/&amp;/g,'&');
+  }
+  function pickNameColumn(rows){
+    var maxCol = 0;
+    rows.forEach(function(r){ if(r.length > maxCol) maxCol = r.length; });
+    var head = (rows[0] || []).map(function(s){ return String(s).trim(); });
+    for(var i = 0; i < head.length; i++){
+      if(/^(姓名|名字|人员|员工|学生|成员|昵称|名单|姓名栏)$/.test(head[i])) return { col: i, start: 1 };
+    }
+    var best = -1, bestScore = -Infinity;
+    for(var c = 0; c < maxCol; c++){
+      var vals = rows.map(function(r){ return String(r[c] || '').trim(); }).filter(function(v){ return v; });
+      if(!vals.length) continue;
+      var score = 0;
+      vals.forEach(function(v){
+        if(/^[一-龥]{2,4}$/.test(v)) score += 3;
+        else if(/^[一-龥]{1,8}$/.test(v)) score += 1;
+        if(/^\d+$/.test(v)) score -= 3;
+        if(/\d/.test(v)) score -= 1;
+        if(/[@\/:\\.]/.test(v)) score -= 1;
+        if(/^(男|女|是|否|已|未)$/.test(v)) score -= 2;
+      });
+      score = score / vals.length;
+      if(score > bestScore){ bestScore = score; best = c; }
+    }
+    return { col: (best < 0 ? 0 : best), start: 0 };
+  }
+  function namesFromTable(rows){
+    if(!rows.length) return [];
+    var pick = pickNameColumn(rows);
+    var vals = [];
+    for(var r = pick.start; r < rows.length; r++){
+      var v = String(rows[r][pick.col] || '').trim();
+      if(v) vals.push(v);
+    }
+    var names = parseNames(vals.join('\n'));
+    if(names.length) return names;
+    return parseNames(rows.map(function(r){ return r.join(' '); }).join('\n'));
+  }
+  function readZipEntry(u8, dv, entries, name){
+    var e = entries.filter(function(x){ return x.name === name; })[0];
+    if(!e) return Promise.resolve(null);
+    var fnlen = dv.getUint16(e.lho + 26, true);
+    var elen = dv.getUint16(e.lho + 28, true);
+    var start = e.lho + 30 + fnlen + elen;
+    var data = u8.subarray(start, start + e.csize);
+    var td = new TextDecoder('utf-8');
+    if(e.method === 0) return Promise.resolve(td.decode(data));
+    if(typeof DecompressionStream === 'undefined') return Promise.resolve(null);
+    return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')))
+      .arrayBuffer().then(function(ab){ return td.decode(new Uint8Array(ab)); });
+  }
+  function parseXlsx(buf){
+    var u8 = new Uint8Array(buf), dv = new DataView(buf), eocd = -1;
+    for(var i = u8.length - 22; i >= 0 && i > u8.length - 66000; i--){
+      if(u8[i] === 0x50 && u8[i+1] === 0x4b && u8[i+2] === 0x05 && u8[i+3] === 0x06){ eocd = i; break; }
+    }
+    if(eocd < 0) return Promise.reject(new Error('bad zip'));
+    var count = dv.getUint16(eocd + 10, true);
+    var p = dv.getUint32(eocd + 16, true);
+    var td = new TextDecoder('utf-8');
+    var entries = [];
+    for(var n = 0; n < count; n++){
+      if(p + 46 > u8.length || dv.getUint32(p, true) !== 0x02014b50) break;
+      entries.push({
+        name: td.decode(u8.subarray(p + 46, p + 46 + dv.getUint16(p + 28, true))),
+        method: dv.getUint16(p + 10, true),
+        lho: dv.getUint32(p + 42, true),
+        csize: dv.getUint32(p + 20, true)
+      });
+      p += 46 + dv.getUint16(p + 28, true) + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
+    }
+    var shared = [];
+    return readZipEntry(u8, dv, entries, 'xl/sharedStrings.xml').then(function(ss){
+      if(ss){
+        (ss.match(/<si>[\s\S]*?<\/si>/g) || []).forEach(function(si){
+          var ts = si.match(/<t[^>]*>([\s\S]*?)<\/t>/g) || [];
+          shared.push(ts.map(function(t){ return xmlText(t.replace(/<[^>]+>/g, '')); }).join(''));
+        });
+      }
+      return readZipEntry(u8, dv, entries, 'xl/worksheets/sheet1.xml').then(function(sheet){
+        if(!sheet){
+          var alt = entries.filter(function(x){ return /^xl\/worksheets\/sheet\d*\.xml$/.test(x.name); })[0];
+          if(!alt) return Promise.reject(new Error('no sheet'));
+          return readZipEntry(u8, dv, entries, alt.name);
+        }
+        return sheet;
+      });
+    }).then(function(sheet){
+      var rows = [];
+      (sheet.match(/<row[\s\S]*?<\/row>|<row[^>]*\/>/g) || []).forEach(function(rx){
+        var cells = [];
+        (rx.match(/<c[\s\S]*?<\/c>|<c[^>]*\/>/g) || []).forEach(function(c){
+          var ref = (c.match(/r="([A-Z]+)\d*"/) || [])[1] || '';
+          var t = (c.match(/t="(\w+)"/) || [])[1] || '';
+          var v = (c.match(/<v>([\s\S]*?)<\/v>/) || [])[1];
+          var is = (c.match(/<is>[\s\S]*?<\/is>/) || [])[0];
+          var val = '';
+          if(t === 's' && v !== undefined) val = shared[parseInt(v, 10)] || '';
+          else if(is) val = (is.match(/<t[^>]*>([\s\S]*?)<\/t>/g) || []).map(function(x){ return xmlText(x.replace(/<[^>]+>/g, '')); }).join('');
+          else if(v !== undefined) val = xmlText(v);
+          if(ref) cells[colIndex(ref)] = String(val).trim();
+        });
+        for(var k = 0; k < cells.length; k++) if(cells[k] === undefined) cells[k] = '';
+        rows.push(cells);
+      });
+      return rows;
+    });
+  }
+  function afterFileImport(names, fname){
+    if(!names || !names.length){ toast('未能从文件中识别到姓名'); return; }
+    openPastePage();
+    $('pasteBox').value = names.join('\n');
+    doParse();
+    toast('从「' + fname + '」识别到 ' + names.length + ' 人，确认后点「识别并添加全部」');
+  }
+  function importFromFile(){
+    var inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = '.csv,.txt,.tsv,.xlsx,.xls,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,*/*';
+    inp.onchange = function(){
+      var f = inp.files && inp.files[0];
+      if(!f) return;
+      var nm = f.name.toLowerCase();
+      if(/\.xlsx$/.test(nm)){
+        var fr = new FileReader();
+        fr.onload = function(){
+          parseXlsx(fr.result).then(function(rows){ afterFileImport(namesFromTable(rows), f.name); })
+            .catch(function(){ toast('该 Excel 无法解析，请先另存为 CSV 再导入'); });
+        };
+        fr.readAsArrayBuffer(f);
+      }else{
+        var fr2 = new FileReader();
+        fr2.onload = function(){ afterFileImport(namesFromTable(tableRows(fr2.result)), f.name); };
+        fr2.readAsText(f, 'utf-8');
+      }
+    };
+    inp.click();
+  }
+
+  /* ========== 提示 / 弹窗 ========== */
+  var toastTimer;
+  function toast(msg, action){
+    var t = $('toast');
+    t.innerHTML = '';
+    var span = document.createElement('span');
+    span.textContent = msg;
+    t.appendChild(span);
+    if(action){
+      var b = document.createElement('button');
+      b.className = 'act';
+      b.textContent = action.label;
+      b.onclick = function(){ t.classList.remove('show'); action.fn(); };
+      t.appendChild(b);
+    }
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.classList.remove('show'); }, action ? 6000 : 2200);
+  }
+  function esc(s){
+    return String(s).replace(/[&<>"]/g, function(c){
+      return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c];
+    });
+  }
+  function openModal(opt){
+    var dlg = $('dialog');
+    dlg.innerHTML = '<h3></h3><div class="body"></div><div class="row foot"></div>';
+    dlg.querySelector('h3').textContent = opt.title;
+    dlg.querySelector('.body').innerHTML = opt.body || '';
+    var foot = dlg.querySelector('.foot');
+    var mask = $('mask');
+    function close(){ mask.classList.remove('show'); document.onkeydown = null; }
+    (opt.buttons || []).forEach(function(b){
+      var el = document.createElement('button');
+      el.textContent = b.text;
+      if(b.cls) el.className = b.cls;
+      el.onclick = function(){ if(b.onClick) b.onClick(dlg); if(b.keepOpen !== true) close(); };
+      foot.appendChild(el);
+    });
+    mask.classList.add('show');
+    mask.onclick = function(e){ if(e.target === mask) close(); };
+    document.onkeydown = function(e){ if(e.key === 'Escape') close(); };
+    var first = dlg.querySelector('.body input');
+    if(first){ setTimeout(function(){ first.focus(); first.select(); }, 30); }
+    return dlg;
+  }
+  function confirmDlg(title, html, okText){
+    return new Promise(function(resolve){
+      var done = false;
+      openModal({
+        title: title,
+        body: '<p style="margin:0">' + html + '</p>',
+        buttons: [
+          { text:'取消', onClick: function(){ if(!done){ done = true; resolve(false); } } },
+          { text: okText || '确定', cls:'btn-primary', onClick: function(){ if(!done){ done = true; resolve(true); } } }
+        ]
+      });
+      $('mask').addEventListener('transitionend', function(){});
+    });
+  }
+  function promptDlg(title, label, placeholder){
+    return new Promise(function(resolve){
+      var answered = false;
+      openModal({
+        title: title,
+        body: '<label style="display:block;font-size:12.5px;margin-bottom:6px;">' + esc(label) +
+              '</label><input type="text" id="__promptInput" placeholder="' + esc(placeholder||'') + '">',
+        buttons: [
+          { text:'取消', onClick: function(){ if(!answered){ answered = true; resolve(null); } } },
+          { text:'添加', cls:'btn-primary', onClick: function(dlg){
+              if(answered) return;
+              answered = true;
+              resolve((dlg.querySelector('#__promptInput').value || '').trim());
+            } }
+        ]
+      }).querySelector('#__promptInput').addEventListener('keydown', function(e){
+        if(e.key === 'Enter'){
+          e.preventDefault();
+          var btns = $('dialog').querySelectorAll('.foot button');
+          if(btns[btns.length-1]) btns[btns.length-1].click();
+        }
+      });
+    });
+  }
+
+  /* ========== 拼音（常用人名用字） ========== */
+  var PY = (function(){
+    var map = {};
+    var s = ('赵zhao 钱qian 孙sun 李li 周zhou 吴wu 郑zheng 王wang 冯feng 陈chen 卫wei 蒋jiang 沈shen 韩han '
+      + '杨yang 朱zhu 秦qin 尤you 许xu 何he 吕lv 施shi 张zhang 孔kong 曹cao 严yan 华hua 金jin 魏wei 陶tao '
+      + '姜jiang 谢xie 邹zou 章zhang 苏su 潘pan 范fan 彭peng 郎lang 鲁lu 韦wei 马ma 苗miao 方fang 任ren '
+      + '袁yuan 柳liu 鲍bao 史shi 唐tang 费fei 薛xue 雷lei 贺he 汤tang 罗luo 毕bi 郝hao 安an 常chang 于yu '
+      + '傅fu 齐qi 康kang 伍wu 余yu 元yuan 顾gu 孟meng 平ping 黄huang 萧xiao 尹yin 姚yao 邵shao 汪wang 毛mao '
+      + '戴dai 宋song 庞pang 熊xiong 纪ji 舒shu 祝zhu 董dong 梁liang 杜du 蓝lan 季ji 贾jia 路lu 江jiang '
+      + '童tong 颜yan 郭guo 梅mei 林lin 钟zhong 徐xu 邱qiu 高gao 夏xia 蔡cai 田tian 樊fan 胡hu 万wan 管guan '
+      + '卢lu 莫mo 房fang 丁ding 邓deng 洪hong 包bao 左zuo 石shi 崔cui 龚gong 程cheng 邢xing 陆lu 荣rong '
+      + '翁weng 甄zhen 封feng 储chu 靳jin 段duan 焦jiao 车che 侯hou 全quan 班ban 仲zhong 宫gong 宁ning 甘gan '
+      + '武wu 刘liu 龙long 叶ye 黎li 白bai 乔qiao 谭tan 姬ji 申shen 桑sang 牛niu 温wen 庄zhuang 柴chai 阎yan '
+      + '连lian 向xiang 古gu 易yi 廖liao 文wen 寇kou 聂nie 辛xin 曾zeng 沙sha 关guan 相xiang 荆jing 游you '
+      + '权quan 师shi 巩gong 冷leng 简jian 饶rao 仇qiu 栾luan 祖zu 符fu 景jing 詹zhan 薄bo 赖lai 卓zhuo 池chi '
+      + '阴yin 党dang 翟zhai 贡gong 冉ran 桂gui 边bian 尚shang 农nong 晏yan 瞿qu 慕mu 茹ru 习xi 艾ai 容rong '
+      + '柯ke 阮ruan 闵min 席xi 麻ma 强qiang 娄lou 危wei 郁yu 单shan 应ying 曲qu 裴pei 荀xun 惠hui 羊yang '
+      + '伟wei 芳fang 娜na 秀xiu 英ying 敏min 静jing 丽li 磊lei 军jun 洋yang 勇yong 艳yan 杰jie 娟juan 涛tao '
+      + '明ming 超chao 霞xia 刚gang 辉hui 飞fei 红hong 婷ting 佳jia 鑫xin 波bo 斌bin 宇yu 浩hao 晨chen 雪xue '
+      + '琳lin 欢huan 丹dan 洁jie 楠nan 倩qian 露lu 瑶yao 妍yan 岚lan 萍ping 燕yan 玲ling 凤feng 兰lan 卿qing '
+      + '建jian 峰feng 博bo 瑞rui 轩xuan 涵han 萱xuan 睿rui 琪qi 悦yue 怡yi 彤tong 可ke 嘉jia 欣xin 若ruo '
+      + '阳yang 亮liang 成cheng 康kang 星xing 达da 奇qi 硕shuo 然ran 卓zhuo 越yue 乐le 天tian 子zi 豪hao 志zhi '
+      + '国guo 永yong 世shi 广guang 兆zhao 兴xing 良liang 海hai 山shan 光guang 新xin 立li 春chun 秋qiu 冬dong '
+      + '东dong 南nan 北bei 中zhong 先xian 生sheng 太tai 月yue 云yun 雨yu 风feng 冰bing 清qing 泉quan 溪xi '
+      + '玉yu 宝bao 珍zhen 珠zhu 珊shan 莹ying 瑾jin 瑜yu 琛chen 玮wei 珑long 玥yue 玫mei 瑰gui 小xiao 大da '
+      + '长chang 和he 顺shun 福fu 财cai 旺wang 发fa 民min 慧hui 颖ying 薇wei 蕊rui 蕾lei 菁jing 萌meng 苑yuan '
+      + '茜qian 蔓man 蓉rong 苓ling 莎sha 莉li 莲lian 艺yi 芹qin 芝zhi 茂mao 松song 柏bai 森sen 杉shan 桐tong '
+      + '桦hua 榕rong 楷kai 榆yu 桢zhen 榛zhen 枫feng 霆ting 霜shuang 雯wen 霖lin 澜lan 潮chao 淼miao 淑shu '
+      + '润run 泽ze 浦pu 汀ting 沁qin 沐mu 汐xi 漪yi 潇xiao 瀚han 澄cheng 湛zhan 滨bin 锋feng 铭ming 钰yu '
+      + '铮zheng 铄shuo 钧jun 锦jin 锴kai 钦qin 银yin 钢gang 铁tie 铃ling 镜jing 忠zhong 义yi 仁ren 礼li '
+      + '智zhi 信xin 谦qian 谨jin 慎shen 勤qin 奋fen 勉mian 恒heng 毅yi 猛meng 威wei 雄xiong 俊jun 健jian '
+      + '泰tai 隆long 盛sheng 昌chang 贵gui 禄lu 寿shou 禧xi 祥xiang 吉ji 利li 姣jiao 娅ya 妮ni 姝shu '
+      + '娴xian 婉wan 妙miao 嫣yan 姿zi 妤yu 婕jie 婧jing 媚mei 媛yuan 鹏peng 宸chen 昊hao 熙xi 辰chen '
+      + '朗lang 逸yi 哲zhe 昱yu 晗han 昶chang 昕xin 暄xuan 曜yao 曦xi 晟sheng 昀yun 杰jie 安an 浩hao '
+      + '三san 四si 五wu 六liu 七qi 八ba 九jiu 十shi 百bai 千qian 万wan 亿yi 甲jia 乙yi 丙bing 丁ding '
+      + '明ming 大da 小xiao 老lao 阿a 儿er 迪di 婷ting 慧hui 洁jie 晶jing 莹ying 悦yue 心xin 思si '
+      + '文wen 武wu 全quan 才cai 学xue 书shu 画hua 歌ge 诗shi 词ci 琴qin 棋qi 星xing 辰chen 宇yu 宙zhou').split(/\s+/);
+    s.forEach(function(tok){
+      if(tok && tok.length > 1 && !map[tok[0]]) map[tok[0]] = tok.slice(1);
+    });
+    return map;
+  })();
+  function pyKeys(name){
+    var full = '', init = '';
+    for(var i = 0; i < name.length; i++){
+      var ch = name[i], p = PY[ch];
+      if(!p) continue;             // 未收录的字不参与拼音匹配，避免干扰
+      full += p;
+      init += p.charAt(0);
+    }
+    return { full: full, init: init };
+  }
+  function matchName(name, kw){
+    kw = kw.toLowerCase().replace(/\s+/g, '');
+    if(!kw) return true;
+    if(name.toLowerCase().indexOf(kw) !== -1) return true;
+    if(!/^[a-z]+$/.test(kw)) return false;
+    var k = pyKeys(name);
+    return k.full.indexOf(kw) !== -1 || k.init.indexOf(kw) !== -1;
+  }
+
+  /* ========== 解析人名 ========== */
+  function parseNames(text){
+    if(!text) return [];
+    var raw = String(text).split(/[\n\r,，、;；\t|｜]+/);
+    var out = [];
+    raw.forEach(function(seg){
+      var s = seg.replace(/^\s*[-*•·>＞]+\s*/,'')
+                 .replace(/^\s*[（(]?\s*\d{1,3}\s*[.、)）:：]?\s*/,'')
+                 .replace(/^\s*[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳]\s*/,'')
+                 .replace(/^\s*[一二三四五六七八九十]{1,3}[、.．]\s*/,'')
+                 .trim();
+      s.split(/\s+/).forEach(function(n){
+        n = n.trim();
+        if(!n || /^\d+$/.test(n)) return;
+        n = n.replace(/^[「『【\[（(]|[」』】\]）)]$/g,'').trim();
+        if(!n || n.length > 24) return;
+        out.push(n);
+      });
+    });
+    return out;
+  }
+  function hasName(name){
+    return state.people.some(function(p){ return p.name === name; });
+  }
+  function renderPreview(){
+    var box = $('preview');
+    if(!parsed.length){ box.classList.remove('show'); updatePasteInfo(); return; }
+    box.classList.add('show');
+    var dup = parsed.filter(function(n){ return hasName(n); }).length;
+    $('previewHead').textContent = '识别到 ' + parsed.length + ' 个姓名'
+      + (dup ? '（' + dup + ' 个已存在，将跳过）' : '，点击「识别并添加全部」导入');
+    var wrap = $('previewChips');
+    wrap.innerHTML = '';
+    parsed.forEach(function(n){
+      var el = document.createElement('span');
+      el.className = 'pchip' + (hasName(n) ? ' dup' : '');
+      el.textContent = n;
+      wrap.appendChild(el);
+    });
+    updatePasteInfo();
+  }
+  function updatePasteInfo(){
+    var el = $('pasteInfo');
+    if(!el) return;
+    if(!parsed.length){ el.textContent = '粘贴姓名后，这里实时显示识别结果'; return; }
+    var dup = parsed.filter(function(n){ return hasName(n); }).length;
+    el.innerHTML = '已识别 <b>' + parsed.length + '</b> 个姓名'
+      + (dup ? '，其中 <b>' + dup + '</b> 个已存在将跳过' : '，全部可添加');
+  }
+  function doParse(){
+    parsed = parseNames($('pasteBox').value);
+    renderPreview();
+  }
+  function addAll(){
+    if(!parsed.length){
+      doParse();
+      if(!parsed.length){ toast('请先粘贴或输入姓名'); return; }
+    }
+    var allowDup = $('allowDup').checked;
+    var added = 0, skipped = 0, seen = {};
+    pushUndo();
+    parsed.forEach(function(n){
+      if(!allowDup && (hasName(n) || seen[n])){ skipped++; return; }
+      seen[n] = 1;
+      state.people.push({ id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), name:n, done:false });
+      added++;
+    });
+    save(); render();
+    $('pasteBox').value = ''; parsed = []; renderPreview();
+    toast(added ? ('已添加 ' + added + ' 人' + (skipped ? '，跳过重复 ' + skipped + ' 人' : '')) : '没有新增人员（全部重复）');
+  }
+
+  /* ========== 渲染 ========== */
+  function visiblePeople(){
+    var kw = state.search.trim().toLowerCase();
+    var list = state.people.filter(function(p){
+      if(state.filter === 'done' && !p.done) return false;
+      if(state.filter === 'undone' && p.done) return false;
+      if(kw && !matchName(p.name, kw)) return false;
+      return true;
+    });
+    if(rollMode){
+      var undone = list.filter(function(p){ return !p.done; });
+      var done = list.filter(function(p){ return p.done; });
+      list = undone.concat(done);
+    }
+    return list;
+  }
+  function highlightNext(){
+    var chips = document.querySelectorAll('#list .chip');
+    for(var i = 0; i < chips.length; i++){
+      var id = chips[i].dataset.id;
+      var p = state.people.filter(function(x){ return x.id === id; })[0];
+      if(p && !p.done){
+        chips[i].classList.add('next');
+        try{ chips[i].scrollIntoView({ block:'center', behavior:'smooth' }); }catch(e){}
+        (function(el){ setTimeout(function(){ el.classList.remove('next'); }, 1400); })(chips[i]);
+        break;
+      }
+    }
+  }
+  function highlight(el, name, kw){
+    if(!kw){ el.textContent = name; return; }
+    var lower = name.toLowerCase(), k = kw.toLowerCase(), idx = 0, pos;
+    while((pos = lower.indexOf(k, idx)) !== -1){
+      if(pos > idx) el.appendChild(document.createTextNode(name.slice(idx,pos)));
+      var m = document.createElement('mark');
+      m.textContent = name.slice(pos, pos + k.length);
+      el.appendChild(m);
+      idx = pos + k.length;
+    }
+    if(idx < name.length) el.appendChild(document.createTextNode(name.slice(idx)));
+  }
+  function render(){
+    var total = state.people.length;
+    var doneN = state.people.filter(function(p){ return p.done; }).length;
+    $('cTotal').textContent = total;
+    $('cDone').textContent = doneN;
+    $('cUndone').textContent = total - doneN;
+    $('barDone').style.width = (total ? Math.round(doneN/total*100) : 0) + '%';
+    $('kDone').textContent = state.doneLabel;
+    $('kUndone').textContent = state.undoneLabel;
+    $('tabDone').textContent = '仅' + state.doneLabel;
+    $('tabUndone').textContent = '仅' + state.undoneLabel;
+
+    var list = $('list');
+    list.innerHTML = '';
+    var items = visiblePeople();
+    $('listCount').textContent = '显示 ' + items.length + ' / ' + total + ' 人';
+
+    if(!items.length){
+      var e = document.createElement('div');
+      e.className = 'empty';
+      e.innerHTML = total ? '没有符合条件的人员，试试切换筛选或清空搜索'
+                          : '还没有人员 —— 点底部 <b>导入</b> 按钮，粘贴或上传名单';
+      list.appendChild(e);
+      return;
+    }
+    var kw = state.search.trim();
+    items.forEach(function(p, i){
+      var chip = document.createElement('div');
+      chip.className = 'chip' + (p.done ? ' done' : '');
+      chip.dataset.id = p.id;
+      chip.title = p.done ? ('点击改为「' + state.undoneLabel + '」') : ('点击改为「' + state.doneLabel + '」');
+
+      var cb = document.createElement('span');
+      cb.className = 'cb';
+      chip.appendChild(cb);
+
+      var idx = document.createElement('span');
+      idx.className = 'idx'; idx.textContent = (i+1) + '.';
+      chip.appendChild(idx);
+
+      var nm = document.createElement('span');
+      nm.className = 'name';
+      highlight(nm, p.name, kw);
+      chip.appendChild(nm);
+
+      var del = document.createElement('button');
+      del.className = 'del'; del.type = 'button'; del.textContent = '×';
+      del.title = '删除'; del.dataset.del = p.id;
+      chip.appendChild(del);
+
+      list.appendChild(chip);
+    });
+  }
+
+  /* ========== 名单交互 ========== */
+  $('list').addEventListener('click', function(e){
+    var delBtn = e.target.closest('[data-del]');
+    if(delBtn){
+      e.stopPropagation();
+      var id = delBtn.dataset.del;
+      var person = state.people.filter(function(p){ return p.id === id; })[0];
+      if(!person) return;
+      confirmDlg('删除人员', '确定删除 <b>' + esc(person.name) + '</b> 吗？', '删除')
+        .then(function(ok){
+          if(!ok) return;
+          pushUndo();
+          state.people = state.people.filter(function(p){ return p.id !== id; });
+          save(); render();
+          toast('已删除「' + person.name + '」', { label:'撤销', fn:undo });
+        });
+      return;
+    }
+    var chip = e.target.closest('.chip');
+    if(!chip) return;
+    var p = state.people.filter(function(x){ return x.id === chip.dataset.id; })[0];
+    if(!p) return;
+    pushUndo();
+    p.done = !p.done;
+    save(); render();
+    if(rollMode) highlightNext();
+  });
+
+  /* ========== 粘贴识别页交互 ========== */
+  $('pasteBox').addEventListener('paste', function(){ setTimeout(doParse, 0); });
+  $('pasteBox').addEventListener('input', function(){ save(); clearTimeout(window.__pt); window.__pt = setTimeout(doParse, 350); });
+  $('pasteBox').addEventListener('keydown', function(e){
+    if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); addAll(); }
+  });
+  $('btnAddAll').addEventListener('click', addAll);
+  $('btnClearPaste').addEventListener('click', function(){
+    $('pasteBox').value = ''; parsed = []; renderPreview(); save(); $('pasteBox').focus();
+  });
+  $('btnDemo').addEventListener('click', function(){
+    $('pasteBox').value = '张三、李四、王五\n赵六，孙七\n1. 周八\n2. 吴九\n郑十 钱一 陈二';
+    doParse();
+  });
+
+  /* ---- 粘贴识别页：开 / 关（安卓返回键可关闭） ---- */
+  function openPastePage(withDemo){
+    $('pastePage').classList.add('show');
+    if(withDemo){
+      $('pasteBox').value = '张三、李四、王五\n赵六，孙七\n1. 周八\n2. 吴九\n郑十 钱一 陈二';
+    }
+    doParse();
+    if(!(window.history.state && window.history.state.paste)){
+      try{ window.history.pushState({ paste:1 }, ''); }catch(e){}
+    }
+    setTimeout(function(){ $('pasteBox').focus(); }, 80);
+  }
+  function closePastePage(){
+    if(window.history.state && window.history.state.paste){
+      window.history.back();   /* 交给 popstate 收尾，返回键逻辑一致 */
+    }else{
+      $('pastePage').classList.remove('show');
+    }
+  }
+  $('pasteBack').addEventListener('click', closePastePage);
+  $('pasteDone').addEventListener('click', closePastePage);
+  window.addEventListener('popstate', function(){
+    $('pastePage').classList.remove('show');
+  });
+  $('search').addEventListener('input', function(){ state.search = this.value; render(); save(); });
+  document.querySelectorAll('.tabs button').forEach(function(b){
+    b.addEventListener('click', function(){
+      state.filter = b.dataset.filter;
+      document.querySelectorAll('.tabs button').forEach(function(x){ x.classList.remove('active'); });
+      b.classList.add('active');
+      render(); save();
+    });
+  });
+  $('allowDup').addEventListener('change', save);
+  $('btnRoll').addEventListener('click', function(){
+    rollMode = !rollMode;
+    this.classList.toggle('on', rollMode);
+    save(); render();
+    toast(rollMode ? '快速点名已开启：未登记排最前，点完自动跳下一个' : '快速点名已关闭');
+  });
+  document.addEventListener('keydown', function(e){
+    if((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F')){
+      if(document.activeElement !== $('search')){ e.preventDefault(); $('search').focus(); $('search').select(); }
+    }
+    if((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z') && !e.shiftKey){
+      var tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+      if(tag !== 'input' && tag !== 'textarea'){ e.preventDefault(); undo(); }
+    }
+  });
+
+  /* ========== 复制 ========== */
+  function copyText(text, msg){
+    if(!text){ toast('没有可复制的内容'); return; }
+    if(navigator.clipboard && window.isSecureContext){
+      navigator.clipboard.writeText(text).then(function(){ toast(msg); }, function(){ fallbackCopy(text, msg); });
+    }else{ fallbackCopy(text, msg); }
+  }
+  function fallbackCopy(text, msg){
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); toast(msg); }catch(e){ toast('复制失败，请手动复制'); }
+    document.body.removeChild(ta);
+  }
+  function namesOf(type){
+    return state.people.filter(function(p){
+      return type === 'all' || (type === 'done' ? p.done : !p.done);
+    }).map(function(p){ return p.name; });
+  }
+
+  /* ========== 批量操作 ========== */
+  function markAll(v){
+    if(!state.people.length){ toast('名单为空'); return; }
+    pushUndo();
+    state.people.forEach(function(p){ p.done = v; });
+    save(); render();
+    toast('已全部标记为' + (v ? state.doneLabel : state.undoneLabel), { label:'撤销', fn:undo });
+  }
+  function invertMark(){
+    if(!state.people.length){ toast('名单为空'); return; }
+    pushUndo();
+    state.people.forEach(function(p){ p.done = !p.done; });
+    save(); render();
+    toast('已反转所有登记状态', { label:'撤销', fn:undo });
+  }
+  async function addOne(){
+    var name = await promptDlg('添加单个人员', '姓名', '例如：张三');
+    if(!name) return;
+    if(!$('allowDup').checked && hasName(name)){ toast('「' + name + '」已存在'); return; }
+    pushUndo();
+    state.people.push({ id:'o'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), name:name, done:false });
+    save(); render(); toast('已添加「' + name + '」');
+  }
+  function clearAll(){
+    if(!state.people.length){ toast('名单为空'); return; }
+    confirmDlg('清空所有人员', '共 <b>' + state.people.length + '</b> 人将被删除且无法恢复，确定继续吗？', '清空')
+      .then(function(ok){
+        if(!ok) return;
+        pushUndo();
+        state.people = []; save(); render();
+        toast('已清空所有人员', { label:'撤销', fn:undo });
+      });
+  }
+  function openSettings(){
+    openModal({
+      title: '登记名称设置',
+      body: '<div class="field"><label>已登记名称（可自定义）</label>' +
+            '<input type="text" id="setDone" maxlength="12" value="' + esc(state.doneLabel) + '"></div>' +
+            '<div class="field"><label>未登记名称（可自定义）</label>' +
+            '<input type="text" id="setUndone" maxlength="12" value="' + esc(state.undoneLabel) + '"></div>' +
+            '<div style="font-size:12.5px;color:#6b7280;">例如改成「已到 / 未到」「已缴费 / 未缴费」</div>',
+      buttons: [
+        { text:'恢复默认', onClick: function(){
+            state.doneLabel = DEFAULTS.doneLabel; state.undoneLabel = DEFAULTS.undoneLabel;
+            save(); render(); toast('已恢复默认名称');
+          } },
+        { text:'保存', cls:'btn-primary', onClick: function(dlg){
+            state.doneLabel = (dlg.querySelector('#setDone').value.trim() || DEFAULTS.doneLabel);
+            state.undoneLabel = (dlg.querySelector('#setUndone').value.trim() || DEFAULTS.undoneLabel);
+            save(); render(); toast('名称已更新');
+          } }
+      ]
+    });
+  }
+
+  /* ========== 底部 dock 菜单 ========== */
+  var ICON = {
+    paste:'<path d="M9 3h6v3H9zM9 4.5H7a2 2 0 00-2 2V19a2 2 0 002 2h10a2 2 0 002-2V6.5a2 2 0 00-2-2h-2"/>',
+    plus:'<path d="M12 5v14M5 12h14"/>',
+    demo:'<path d="M12 3v11M8 11l4 4 4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/>',
+    check:'<path d="M20 6L9 17l-5-5"/>',
+    undo:'<path d="M3 7v6h6M3.5 13a9 9 0 1015-6.4L21 9"/>',
+    swap:'<path d="M17 4l4 4-4 4M21 8H7M7 20l-4-4 4-4M3 16h14"/>',
+    copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/>',
+    gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.6M12 18.9v2.6M4.4 4.4l1.9 1.9M17.7 17.7l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.4 19.6l1.9-1.9M17.7 6.3l1.9-1.9"/>',
+    reset:'<path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8M3 3v5h5"/>',
+    trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a2 2 0 002 2h6a2 2 0 002-2l1-13M9 7V4h6v3"/>',
+    savefile:'<path d="M12 4v11M8 11l4 4 4-4"/><path d="M4 19h16"/>',
+    openfile:'<path d="M12 16V5M8 9l4-4 4 4"/><path d="M4 19h16"/>',
+    image:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4.5 18l5-5 3.5 3.5 3-3L20 18"/>',
+    text:'<path d="M5 5h14M5 10h14M5 15h9"/>',
+    table:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M10 10v10"/>'
+  };
+  function menus(){
+    return {
+      import: [
+        { i:'paste', t:'粘贴名单自动识别', f:openPastePage },
+        { i:'openfile', t:'从表格/文本文件导入', f:importFromFile },
+        { i:'plus',  t:'添加单个人员', f:addOne },
+        { i:'demo',  t:'载入示例名单', f:function(){ openPastePage(true); } }
+      ],
+      share: [
+        { i:'image', t:'分享图片', f:shareImage },
+        { i:'text',  t:'分享文字', f:shareText },
+        { i:'table', t:'分享表格（CSV）', f:shareCsv }
+      ],
+      mark: [
+        { i:'check', t:'全部标记为「' + state.doneLabel + '」', f:function(){ markAll(true); } },
+        { i:'undo',  t:'全部标记为「' + state.undoneLabel + '」', f:function(){ markAll(false); } },
+        { i:'swap',  t:'反转登记状态', f:invertMark }
+      ],
+      copy: [
+        { i:'copy', t:'复制' + state.doneLabel + '名单', f:function(){ var a = namesOf('done'); copyText(a.join('\n'), '已复制' + state.doneLabel + '名单（' + a.length + ' 人）'); } },
+        { i:'copy', t:'复制' + state.undoneLabel + '名单', f:function(){ var a = namesOf('undone'); copyText(a.join('\n'), '已复制' + state.undoneLabel + '名单（' + a.length + ' 人）'); } },
+        { i:'copy', t:'复制全部名单', f:function(){ var a = namesOf('all'); copyText(a.join('\n'), '已复制全部名单（' + a.length + ' 人）'); } }
+      ],
+      more: [
+        { i:'undo',  t:'撤销上一步（Ctrl+Z）', f:undo },
+        { i:'gear',  t:'登记名称设置', f:openSettings },
+        { i:'reset', t:'恢复默认', f:function(){
+            confirmDlg('恢复默认', '将把登记名称恢复为「' + DEFAULTS.doneLabel + ' / ' + DEFAULTS.undoneLabel + '」，名单数据不变。', '恢复')
+              .then(function(ok){
+                if(!ok) return;
+                state.doneLabel = DEFAULTS.doneLabel; state.undoneLabel = DEFAULTS.undoneLabel;
+                state.filter = 'all'; state.search = ''; $('search').value = '';
+                document.querySelectorAll('.tabs button').forEach(function(x){ x.classList.toggle('active', x.dataset.filter === 'all'); });
+                save(); render(); toast('已恢复默认设置');
+              });
+          } },
+        { sep:true },
+        { i:'savefile', t:'导出备份文件', f:exportBackup },
+        { i:'openfile', t:'从备份导入', f:importBackup },
+        { i:'copy', t:'导出 CSV 表格', f:exportCsv },
+        { sep:true },
+        { i:'trash', t:'清空所有人员', f:clearAll, danger:true }
+      ]
+    };
+  }
+  var popEl = $('pop');
+  function closePop(){ popEl.classList.remove('show'); popEl.innerHTML = ''; }
+  function openPop(key, btn){
+    var items = menus()[key] || [];
+    if(popEl.dataset.key === key && popEl.classList.contains('show')){ closePop(); return; }
+    popEl.innerHTML = '';
+    popEl.dataset.key = key;
+    items.forEach(function(it){
+      if(it.sep){ var s = document.createElement('div'); s.className = 'sep'; popEl.appendChild(s); return; }
+      var b = document.createElement('button');
+      b.innerHTML = '<svg viewBox="0 0 24 24">' + (ICON[it.i] || '') + '</svg><span></span>';
+      b.querySelector('span').textContent = it.t;
+      if(it.danger) b.className = 'danger';
+      b.onclick = function(){ closePop(); setTimeout(it.f, 0); };
+      popEl.appendChild(b);
+    });
+    popEl.classList.add('show');
+    var r = btn.getBoundingClientRect();
+    var w = popEl.offsetWidth, h = popEl.offsetHeight;
+    var left = Math.min(Math.max(8, r.left + r.width/2 - w/2), window.innerWidth - w - 8);
+    var top = r.top - h - 10;
+    if(top < 8) top = r.top + r.height + 10;
+    popEl.style.left = left + 'px';
+    popEl.style.top = top + 'px';
+  }
+  $('dock').addEventListener('click', function(e){
+    var btn = e.target.closest('[data-menu]');
+    if(btn){ openPop(btn.dataset.menu, btn); }
+  });
+  document.addEventListener('click', function(e){
+    if(!popEl.contains(e.target) && !e.target.closest('[data-menu]')) closePop();
+  });
+  window.addEventListener('resize', closePop);
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape'){
+      if($('pastePage').classList.contains('show')){ closePastePage(); return; }
+      closePop();
+    }
+  });
+
+  /* ========== 导出截图 ========== */
+  var FONT = '"Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif';
+  function shotHtml(){
+    var items = visiblePeople();
+    var doneN = state.people.filter(function(p){ return p.done; }).length;
+    var total = state.people.length;
+    var d = new Date(), pad = function(n){ return n < 10 ? '0'+n : ''+n; };
+    var stamp = d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes());
+    var scope = state.filter === 'done' ? (state.doneLabel + '人员')
+              : state.filter === 'undone' ? (state.undoneLabel + '人员') : '全部人员';
+    if(state.search.trim()) scope += '（搜索：' + esc(state.search.trim()) + '）';
+    var chips = items.map(function(p){
+      return p.done
+        ? '<span style="display:inline-block;padding:7px 13px;border-radius:10px;background:#f3f5f8;border:1px solid #e4e8ee;' +
+          'color:#9aa3af;text-decoration:line-through;font-size:15px;font-weight:600;margin:0 10px 10px 0;">' + esc(p.name) + '</span>'
+        : '<span style="display:inline-block;padding:7px 13px;border-radius:10px;background:#ffffff;border:1px solid #dbe2ee;' +
+          'color:#1f2937;font-size:15px;font-weight:600;margin:0 10px 10px 0;">' + esc(p.name) + '</span>';
+    }).join('');
+    return '<div style="font-family:' + FONT + ';background:#ffffff;padding:26px 26px 22px;">'
+      + '<div style="display:flex;align-items:flex-end;justify-content:space-between;">'
+      +   '<div style="font-size:22px;font-weight:800;color:#1f2937;">人员登记名单</div>'
+      +   '<div style="font-size:12px;color:#9aa4b2;">' + stamp + '</div></div>'
+      + '<div style="font-size:12.5px;color:#6b7280;margin-top:3px;">' + esc(scope) + '</div>'
+      + '<div style="display:flex;gap:12px;margin:18px 0 8px;">'
+      +   '<div style="flex:1;background:#f6f8fc;border:1px solid #e6eaf2;border-radius:12px;padding:12px 14px;">'
+      +     '<div style="font-size:12px;color:#6b7280;">总人数</div>'
+      +     '<div style="font-size:24px;font-weight:800;color:#2563eb;">' + total + '</div></div>'
+      +   '<div style="flex:1;background:#f2fbf5;border:1px solid #d9f0e2;border-radius:12px;padding:12px 14px;">'
+      +     '<div style="font-size:12px;color:#6b7280;">' + esc(state.doneLabel) + '</div>'
+      +     '<div style="font-size:24px;font-weight:800;color:#16a34a;">' + doneN + '</div></div>'
+      +   '<div style="flex:1;background:#fff6f0;border:1px solid #fde3d0;border-radius:12px;padding:12px 14px;">'
+      +     '<div style="font-size:12px;color:#6b7280;">' + esc(state.undoneLabel) + '</div>'
+      +     '<div style="font-size:24px;font-weight:800;color:#ea580c;">' + (total-doneN) + '</div></div>'
+      + '</div>'
+      + '<div style="height:8px;border-radius:99px;background:#eef1f6;overflow:hidden;margin-bottom:18px;">'
+      +   '<div style="height:8px;width:' + (total ? Math.round(doneN/total*100) : 0) + '%;background:#16a34a;"></div></div>'
+      + '<div>' + (chips || '<span style="color:#9aa4b2;font-size:14px;">暂无人员</span>') + '</div>'
+      + '<div style="margin-top:16px;font-size:12px;color:#9aa4b2;">灰色删除线 = ' + esc(state.doneLabel) + '</div>'
+      + '</div>';
+  }
+  function measureHeight(html, width){
+    var box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + width + 'px;background:#fff;';
+    box.innerHTML = html;
+    document.body.appendChild(box);
+    var h = box.scrollHeight;
+    document.body.removeChild(box);
+    return h;
+  }
+  function renderShotCanvas(){
+    var W = 880;
+    var html = shotHtml();
+    var H = Math.max(200, measureHeight(html, W));
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '">'
+      + '<foreignObject x="0" y="0" width="' + W + '" height="' + H + '">'
+      + '<div xmlns="http://www.w3.org/1999/xhtml" style="width:' + W + 'px;background:#ffffff;">'
+      + html + '</div></foreignObject></svg>';
+    return new Promise(function(resolve, reject){
+      var img = new Image();
+      img.onload = function(){
+        var scale = 2, cv = document.createElement('canvas');
+        cv.width = W * scale; cv.height = H * scale;
+        var ctx = cv.getContext('2d');
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
+        ctx.drawImage(img, 0, 0, W * scale, H * scale);
+        resolve(cv);
+      };
+      img.onerror = function(){ reject(new Error('shot failed')); };
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    });
+  }
+  function fileName(){
+    var d = new Date(), pad = function(n){ return n < 10 ? '0'+n : ''+n; };
+    return '人员登记名单_' + d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate())
+         + '_' + pad(d.getHours()) + pad(d.getMinutes()) + '.png';
+  }
+  /* ========== 分享：图片 / 文字 / 表格 ========== */
+  function shareUrl(){
+    return location.href.split('#')[0] + '#d=' + encodeURIComponent(encodeData());
+  }
+  function shareText(){
+    var doneN = state.people.filter(function(p){ return p.done; }).length;
+    var summary = '人员登记名单：共 ' + state.people.length + ' 人，' + state.doneLabel + ' ' + doneN
+                + ' 人，' + state.undoneLabel + ' ' + (state.people.length - doneN) + ' 人';
+    var full = '人员登记名单\n' + summary + '\n\n'
+             + state.people.map(function(p){ return (p.done ? '☑ ' : '☐ ') + p.name; }).join('\n');
+    var url = shareUrl();
+    if(window.Android && window.Android.shareText){ window.Android.shareText(full + '\n' + url); return; }
+    if(navigator.share){
+      navigator.share({ title:'人员登记名单', text:summary, url:url })
+        .then(function(){ toast('已分享'); },
+              function(){ copyText(url, '已复制分享链接，打开即可载入名单'); });
+      return;
+    }
+    copyText(full + '\n' + url, '分享内容已复制到剪贴板');
+  }
+  function shareImage(){
+    if(!visiblePeople().length){ toast('当前没有可分享的人员'); return; }
+    toast('正在生成分享图片…');
+    renderShotCanvas().then(function(cv){
+      cv.toBlob(function(blob){
+        if(!blob){ toast('图片生成失败'); return; }
+        var fname = fileName();
+        try{
+          var file = new File([blob], fname, { type:'image/png' });
+          if(navigator.canShare && navigator.canShare({ files:[file] })){
+            navigator.share({ files:[file], title:'人员登记名单' })
+              .then(function(){ toast('已分享'); }, function(){});
+            return;
+          }
+        }catch(e){}
+        if(window.Android && window.Android.shareFile){
+          var r = new FileReader();
+          r.onload = function(){ window.Android.shareFile(String(r.result).split(',')[1] || '', fname); };
+          r.readAsDataURL(blob);
+          return;
+        }
+        downloadBlob(blob, fname);
+        toast('图片已保存，分享时选择该图片即可');
+      }, 'image/png');
+    }).catch(function(){ toast('截图失败，请更换浏览器重试'); });
+  }
+  function csvText(){
+    var rows = [['序号', '姓名', '状态']];
+    state.people.forEach(function(p, i){
+      rows.push([i + 1, p.name, p.done ? state.doneLabel : state.undoneLabel]);
+    });
+    return '\ufeff' + rows.map(function(r){
+      return r.map(function(c){
+        var s = String(c);
+        return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      }).join(',');
+    }).join('\r\n');
+  }
+  function shareCsv(){
+    if(!state.people.length){ toast('名单为空'); return; }
+    markBackup();
+    var fname = '人员登记名单_' + fileStamp() + '.csv';
+    var content = csvText();
+    try{
+      var file = new File([content], fname, { type:'text/csv' });
+      if(navigator.canShare && navigator.canShare({ files:[file] })){
+        navigator.share({ files:[file], title:'人员登记名单' })
+          .then(function(){ toast('已分享'); }, function(){});
+        return;
+      }
+    }catch(e){}
+    if(window.Android && window.Android.shareFile){
+      window.Android.shareFile(btoa(unescape(encodeURIComponent(content))), fname);
+      return;
+    }
+    downloadText(content, fname, 'text/csv');
+    toast('表格已导出（Excel 可直接打开）');
+  }
+
+  /* ========== 初始化 ========== */
+  var restored = load();
+  $('search').value = state.search;
+  $('btnRoll').classList.toggle('on', rollMode);
+  document.querySelectorAll('.tabs button').forEach(function(x){
+    x.classList.toggle('active', x.dataset.filter === state.filter);
+  });
+  render();
+
+  if(restored){
+    if(window.__lastSavedAt) setSaveTip('saved', '已恢复 ' + stamp(window.__lastSavedAt) + ' 的内容');
+    setTimeout(function(){ toast('已恢复上次退出时的名单（' + state.people.length + ' 人）'); }, 500);
+    if($('pasteBox').value) doParse();
+  }else if(STORE_OK){
+    setSaveTip('', '自动保存已开启');
+  }
+
+  /* 备份提醒：7 天未备份且名单非空 */
+  if(state.people.length){
+    var lb = lastBackupAt();
+    var days = lb ? Math.floor((Date.now() - lb) / 86400000) : 999;
+    if(days >= 7){
+      setTimeout(function(){
+        toast(lb ? ('距上次备份已 ' + days + ' 天，建议导出备份') : '还没导出过备份，建议导出一份',
+              { label:'立即备份', fn:exportBackup });
+      }, 2800);
+    }
+  }
+
+  /* 分享链接：有本地数据时不直接覆盖 */
+  try{
+    var m = location.hash.match(/[#&]d=([^&]+)/);
+    if(m && m[1]){
+      var sd = decodeData(decodeURIComponent(m[1]));
+      var applyShare = function(){
+        applyData(sd); resetView(); render(); flush();
+        toast('已载入分享的名单（' + state.people.length + ' 人）');
+      };
+      if(state.people.length){
+        confirmDlg('载入分享名单',
+          '链接中含 <b>' + sd.people.length + '</b> 人，载入会覆盖当前已有的 <b>' + state.people.length + '</b> 人。是否继续？', '载入')
+          .then(function(ok){ if(ok) applyShare(); });
+      }else{
+        applyShare();
+      }
+    }
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
