@@ -124,6 +124,50 @@
     border-radius:10px;color:var(--muted);background:var(--input-bg);
   }
   .view-tools button svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+  /* ---------- 名单切换条 ---------- */
+  .list-switch-bar{display:flex;gap:8px;align-items:stretch;margin-bottom:10px;}
+  .lsw{
+    flex:1;min-width:0;display:flex;align-items:center;gap:8px;
+    background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:9px 12px;font-size:14px;font-weight:600;color:var(--text);cursor:pointer;
+    box-shadow:var(--shadow);
+    transition:transform 160ms var(--ease-out), background-color 160ms, border-color 160ms, color 160ms;
+  }
+  .lsw > svg{width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:var(--primary);}
+  .lsw-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;}
+  .lsw-cnt{flex:none;font-size:12px;font-weight:400;color:var(--muted);}
+  .lsw-caret{width:14px;height:14px;color:var(--muted);flex:none;margin-left:2px;
+    stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+  .lnew{
+    flex:none;display:flex;align-items:center;gap:5px;
+    background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:9px 13px;font-size:13.5px;color:var(--muted);cursor:pointer;
+    box-shadow:var(--shadow);
+    transition:transform 160ms var(--ease-out), background-color 160ms, border-color 160ms, color 160ms;
+  }
+  .lnew svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;}
+  @media (hover:hover) and (pointer:fine){
+    .lsw:hover{border-color:var(--primary);color:var(--primary);}
+    .lnew:hover{border-color:var(--primary);color:var(--primary);background:var(--primary-soft);}
+  }
+  .lsw:active,.lnew:active{transform:scale(.97);}
+  .lsw:focus-visible,.lnew:focus-visible{outline:2px solid var(--primary);outline-offset:2px;}
+  /* 名单弹出菜单 */
+  .pop-head{font-size:12px;color:var(--muted);padding:8px 10px 4px;user-select:none;}
+  .pop button.lst{gap:8px;padding:8px 10px;}
+  .pop button.lst .tick{width:15px;flex:none;font-size:13px;color:var(--primary);text-align:center;}
+  .pop button.lst .lname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .pop button.lst .lcnt{flex:none;font-size:11.5px;color:var(--muted);}
+  .pop button.lst .lacts{display:flex;gap:2px;flex:none;}
+  .pop button.lst .lacts i{
+    display:inline-flex;align-items:center;justify-content:center;
+    width:24px;height:24px;border-radius:6px;cursor:pointer;color:var(--muted);font-style:normal;
+  }
+  .pop button.lst .lacts svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+  @media (hover:hover) and (pointer:fine){
+    .pop button.lst .lacts i:hover{background:var(--primary-soft);color:var(--primary);}
+  }
+  .pop button.lst.cur .lname{color:var(--primary);font-weight:700;}
   .pill{
     flex:1;border-radius:14px;padding:9px 10px 10px;text-align:center;
     border:1px solid var(--line);background:var(--input-bg);min-width:0;
@@ -348,6 +392,9 @@
   .dialog .foot{justify-content:flex-end;}
   .field{margin-bottom:12px;}
   .field label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:5px;}
+  .ckrow{display:flex;align-items:flex-start;gap:8px;font-size:13.5px;color:var(--text);cursor:pointer;line-height:1.5;}
+  .ckrow input{width:16px;height:16px;margin:2px 0 0;accent-color:var(--primary);flex:none;cursor:pointer;}
+  .ckrow .hint{display:block;font-size:12px;color:var(--muted);margin-top:3px;line-height:1.5;}
 
   /* ---------- Toast ---------- */
   #toast{
@@ -447,6 +494,19 @@
       <button id="btnTheme" type="button" title="切换深色 / 浅色"></button>
     </div>
   </div>
+
+  <!-- 名单切换条 -->
+  <div class="list-switch-bar">
+    <button id="btnListSwitch" type="button" class="lsw" title="切换名单">
+      <svg viewBox="0 0 24 24"><path d="M7.5 8V6.5A2.5 2.5 0 0110 4h8.5A2.5 2.5 0 0121 6.5v9a2.5 2.5 0 01-2.5 2.5H16"/><rect x="3" y="8" width="13" height="12" rx="2"/></svg>
+      <span class="lsw-name" id="curListName">默认名单</span>
+      <span class="lsw-cnt" id="curListCnt">0 人</span>
+      <svg class="lsw-caret" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <button id="btnListNew" type="button" class="lnew" title="新建名单">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>新建</span>
+    </button>
+  </div>
   <div class="saverow">
     <div class="bar"><i id="barDone"></i></div>
     <span class="savetip" id="saveTip"><i></i><span id="saveTipText">自动保存已开启</span></span>
@@ -543,7 +603,8 @@
 <script>
 (function(){
   'use strict';
-  var STORE_KEY = 'rollcall_people_v1';
+  var STORE_KEY = 'rollcall_people_v1';   /* 旧版单名单键，仅用于一次性迁移 */
+  var LISTS_KEY = 'rollcall_lists_v2';    /* 多名单存储键 */
   var DEFAULTS = { doneLabel:'已登记', undoneLabel:'未登记' };
 
   var state = {
@@ -553,12 +614,76 @@
     filter: 'all',
     search: '',
     theme: (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light',
-    density: 'comfortable'
+    density: 'comfortable',
+    confirmMark: true
   };
   var parsed = [];
   var undoStack = [];
   var rollMode = false;
   var $ = function(id){ return document.getElementById(id); };
+
+  /* ---------- 多名单 ---------- */
+  var lists = [];        /* 全部名单 */
+  var activeId = null;   /* 当前名单 id */
+  function newListId(){ return 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+  function currentList(){
+    for(var i = 0; i < lists.length; i++) if(lists[i].id === activeId) return lists[i];
+    return null;
+  }
+  function normalizeList(d){
+    d = d || {};
+    var name = String(d.name || '').trim() || '未命名名单';
+    return {
+      id: d.id || newListId(),
+      name: name.slice(0, 20),
+      people: (Array.isArray(d.people) ? d.people : []).map(function(p, i){
+        return { id: p.id || ('p' + i + '_' + Math.random().toString(36).slice(2,7)),
+                 name: String(p.name || ''), done: !!p.done };
+      }).filter(function(p){ return p.name; }),
+      doneLabel: d.doneLabel || DEFAULTS.doneLabel,
+      undoneLabel: d.undoneLabel || DEFAULTS.undoneLabel,
+      filter: (d.filter === 'done' || d.filter === 'undone') ? d.filter : 'all',
+      search: typeof d.search === 'string' ? d.search : '',
+      allowDup: !!d.allowDup,
+      draft: typeof d.draft === 'string' ? d.draft : '',
+      rollMode: !!d.rollMode,
+      savedAt: d.savedAt || 0
+    };
+  }
+  /* 把当前 state 同步回活动名单对象（保存 / 切换前调用） */
+  function commitToList(){
+    var L = currentList();
+    if(!L) return;
+    L.people = state.people;
+    L.doneLabel = state.doneLabel;
+    L.undoneLabel = state.undoneLabel;
+    L.filter = state.filter;
+    L.search = state.search;
+    L.allowDup = $('allowDup') ? $('allowDup').checked : false;
+    L.draft = $('pasteBox') ? $('pasteBox').value : '';
+    L.rollMode = rollMode;
+    L.savedAt = Date.now();
+  }
+  /* 用活动名单的数据填充 state 与 UI 控件 */
+  function applyActiveList(){
+    var L = currentList();
+    if(!L) return;
+    state.people = L.people;
+    state.doneLabel = L.doneLabel;
+    state.undoneLabel = L.undoneLabel;
+    state.filter = L.filter;
+    state.search = L.search;
+    rollMode = L.rollMode;
+    if($('search')) $('search').value = state.search;
+    if($('allowDup')) $('allowDup').checked = L.allowDup;
+    if($('pasteBox')) $('pasteBox').value = L.draft;
+    var roll = $('btnRoll');
+    if(roll) roll.classList.toggle('on', rollMode);
+    document.querySelectorAll('.tabs button').forEach(function(x){
+      x.classList.toggle('active', x.dataset.filter === state.filter);
+    });
+    window.__lastSavedAt = L.savedAt || 0;
+  }
 
   /* ---------- 撤销栈 ---------- */
   function pushUndo(){
@@ -594,24 +719,20 @@
     return pad(d.getMonth()+1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
   }
   function snapshot(){
+    commitToList();
     return {
-      v: 2,
-      people: state.people,
-      doneLabel: state.doneLabel,
-      undoneLabel: state.undoneLabel,
-      filter: state.filter,
-      search: state.search,
+      v: 3,
+      activeId: activeId,
+      lists: lists,
       theme: state.theme,
       density: state.density,
-      allowDup: $('allowDup') ? $('allowDup').checked : false,
-      draft: $('pasteBox') ? $('pasteBox').value : '',
-      rollMode: rollMode,
+      confirmMark: state.confirmMark,
       savedAt: Date.now()
     };
   }
   function writeNow(){
     try{
-      localStorage.setItem(STORE_KEY, JSON.stringify(snapshot()));
+      localStorage.setItem(LISTS_KEY, JSON.stringify(snapshot()));
       STORE_OK = true;
       setSaveTip('saved', '已自动保存 ' + stamp(Date.now()));
       return true;
@@ -636,16 +757,19 @@
 
   /* 多标签页同步 */
   window.addEventListener('storage', function(e){
-    if(e.key !== STORE_KEY || !e.newValue) return;
+    if(e.key !== LISTS_KEY || !e.newValue) return;
     try{
       var d = JSON.parse(e.newValue);
-      state.people = (d.people||[]).map(function(p,i){
-        return { id:p.id || ('p'+i+'_'+Math.random().toString(36).slice(2,7)),
-                 name:String(p.name||''), done:!!p.done };
-      }).filter(function(p){ return p.name; });
-      state.doneLabel = d.doneLabel || DEFAULTS.doneLabel;
-      state.undoneLabel = d.undoneLabel || DEFAULTS.undoneLabel;
-      render();
+      if(!d || !Array.isArray(d.lists) || !d.lists.length) return;
+      lists = d.lists.map(normalizeList);
+      activeId = (d.activeId && lists.some(function(l){ return l.id === d.activeId; })) ? d.activeId : lists[0].id;
+      if(d.theme === 'dark' || d.theme === 'light') state.theme = d.theme;
+      if(d.density === 'compact' || d.density === 'comfortable') state.density = d.density;
+      if(typeof d.confirmMark === 'boolean') state.confirmMark = d.confirmMark;
+      undoStack = [];
+      applyActiveList();
+      applyTheme(); applyDensity();
+      render(); updateListBar();
       toast('已同步其他窗口的改动');
     }catch(err){}
   });
@@ -664,19 +788,50 @@
   function load(){
     var restored = false;
     try{
-      var raw = localStorage.getItem(STORE_KEY);
+      /* 1) 新键：多名单结构 */
+      var raw = localStorage.getItem(LISTS_KEY);
       if(raw){
         var d = JSON.parse(raw);
-        applyData(d);
-        if(d.filter === 'done' || d.filter === 'undone') state.filter = d.filter;
-        if(typeof d.search === 'string') state.search = d.search;
-        if(typeof d.draft === 'string' && d.draft) $('pasteBox').value = d.draft;
-        if(typeof d.allowDup === 'boolean') $('allowDup').checked = d.allowDup;
-        if(typeof d.rollMode === 'boolean') rollMode = d.rollMode;
-        if(d.theme === 'dark' || d.theme === 'light') state.theme = d.theme;
-        if(d.density === 'compact' || d.density === 'comfortable') state.density = d.density;
-        restored = true;
-        window.__lastSavedAt = d.savedAt || 0;
+        if(d && Array.isArray(d.lists) && d.lists.length){
+          lists = d.lists.map(normalizeList);
+          activeId = (d.activeId && lists.some(function(l){ return l.id === d.activeId; })) ? d.activeId : lists[0].id;
+          if(d.theme === 'dark' || d.theme === 'light') state.theme = d.theme;
+          if(d.density === 'compact' || d.density === 'comfortable') state.density = d.density;
+          if(typeof d.confirmMark === 'boolean') state.confirmMark = d.confirmMark;
+          applyActiveList();
+          restored = true;
+        }
+      }
+      /* 2) 一次性迁移：旧版单名单数据 → 「默认名单」 */
+      if(!restored){
+        var oldRaw = localStorage.getItem(STORE_KEY);
+        if(oldRaw){
+          try{
+            var od = JSON.parse(oldRaw);
+            if(od && Array.isArray(od.people)){
+              var L = normalizeList({
+                id: newListId(), name: '默认名单',
+                people: od.people, doneLabel: od.doneLabel, undoneLabel: od.undoneLabel,
+                filter: od.filter, search: od.search, allowDup: od.allowDup,
+                draft: od.draft, rollMode: od.rollMode, savedAt: od.savedAt
+              });
+              lists = [L];
+              activeId = L.id;
+              if(od.theme === 'dark' || od.theme === 'light') state.theme = od.theme;
+              if(od.density === 'compact' || od.density === 'comfortable') state.density = od.density;
+              applyActiveList();
+              writeNow();   /* 立即写入新键，迁移完成 */
+              restored = true;
+            }
+          }catch(e2){}
+        }
+      }
+      /* 3) 全空：建一个默认名单 */
+      if(!restored){
+        var L0 = normalizeList({ id: newListId(), name: '默认名单', people: [] });
+        lists = [L0];
+        activeId = L0.id;
+        applyActiveList();
       }
       localStorage.setItem('__t', '1'); localStorage.removeItem('__t');
     }catch(e){
@@ -707,6 +862,113 @@
       x.classList.toggle('active', x.dataset.filter === 'all');
     });
   }
+
+  /* ========== 多名单管理 ========== */
+  function updateListBar(){
+    var L = currentList();
+    if(!L) return;
+    var nm = $('curListName'), cnt = $('curListCnt');
+    if(nm) nm.textContent = L.name;
+    if(cnt) cnt.textContent = L.people.length + ' 人';
+    var b = $('btnListSwitch');
+    if(b) b.title = '当前名单：' + L.name + '，点击切换';
+  }
+  function switchList(id){
+    if(id === activeId) return;
+    var L = lists.filter(function(x){ return x.id === id; })[0];
+    if(!L) return;
+    commitToList();          /* 旧名单状态先落盘 */
+    activeId = id;
+    undoStack = [];          /* 撤销栈按名单隔离，切换即清空 */
+    applyActiveList();
+    writeNow();
+    render(); updateListBar();
+    toast('已切换到「' + L.name + '」（' + L.people.length + ' 人）');
+  }
+  function newList(name){
+    var L = normalizeList({ id: newListId(), name: name || ('名单 ' + (lists.length + 1)), people: [] });
+    lists.push(L);
+    switchList(L.id);
+    toast('已创建「' + L.name + '」，点底部「导入」添加人员');
+  }
+  function renameList(id){
+    var L = lists.filter(function(x){ return x.id === id; })[0];
+    if(!L) return;
+    promptDlg('重命名名单', '新的名单名称', L.name, '保存').then(function(nm){
+      if(!nm) return;
+      L.name = String(nm).trim().slice(0, 20) || L.name;
+      save(); render(); updateListBar();
+      toast('已重命名为「' + L.name + '」');
+    });
+  }
+  function deleteList(id){
+    if(lists.length <= 1){ toast('至少保留一个名单'); return; }
+    var L = lists.filter(function(x){ return x.id === id; })[0];
+    if(!L) return;
+    confirmDlg('删除名单', '确定删除「<b>' + esc(L.name) + '</b>」吗？该名单含 <b>' + L.people.length + '</b> 人，删除后无法恢复。', '删除')
+      .then(function(ok){
+        if(!ok) return;
+        var wasActive = id === activeId;
+        lists = lists.filter(function(x){ return x.id !== id; });
+        if(wasActive){
+          activeId = lists[0].id;
+          undoStack = [];
+          applyActiveList();
+        }
+        save(); render(); updateListBar();
+        toast('已删除「' + L.name + '」');
+      });
+  }
+  /* 名单切换弹出菜单（动态生成，不走静态 menus()） */
+  var LIST_ICON_PENCIL = '<svg viewBox="0 0 24 24"><path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>';
+  var LIST_ICON_TRASH = '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a2 2 0 002 2h6a2 2 0 002-2l1-13M9 7V4h6v3"/></svg>';
+  var LIST_ICON_PLUS = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
+  function openListsPop(btn){
+    if(popEl.dataset.key === 'lists' && popEl.classList.contains('show')){ closePop(); return; }
+    closePop();
+    popEl.dataset.key = 'lists';
+    popEl.style.minWidth = '256px';
+    var head = document.createElement('div');
+    head.className = 'pop-head';
+    head.textContent = '切换名单（共 ' + lists.length + ' 个）';
+    popEl.appendChild(head);
+    lists.forEach(function(L){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'lst' + (L.id === activeId ? ' cur' : '');
+      var tick = document.createElement('span'); tick.className = 'tick';
+      tick.textContent = L.id === activeId ? '✓' : '';
+      var nm = document.createElement('span'); nm.className = 'lname'; nm.textContent = L.name;
+      nm.title = L.name;
+      var cnt = document.createElement('span'); cnt.className = 'lcnt'; cnt.textContent = L.people.length + ' 人';
+      var acts = document.createElement('span'); acts.className = 'lacts';
+      var rn = document.createElement('i'); rn.title = '重命名'; rn.innerHTML = LIST_ICON_PENCIL; rn.dataset.rn = L.id;
+      acts.appendChild(rn);
+      if(lists.length > 1){
+        var dl = document.createElement('i'); dl.title = '删除'; dl.innerHTML = LIST_ICON_TRASH; dl.dataset.del = L.id;
+        acts.appendChild(dl);
+      }
+      b.appendChild(tick); b.appendChild(nm); b.appendChild(cnt); b.appendChild(acts);
+      b.addEventListener('click', function(e){
+        var rnEl = e.target.closest('[data-rn]');
+        if(rnEl){ closePop(); renameList(rnEl.dataset.rn); return; }
+        var dlEl = e.target.closest('[data-del]');
+        if(dlEl){ closePop(); deleteList(dlEl.dataset.del); return; }
+        closePop(); switchList(L.id);
+      });
+      popEl.appendChild(b);
+    });
+    var sep = document.createElement('div'); sep.className = 'sep'; popEl.appendChild(sep);
+    var nb = document.createElement('button');
+    nb.type = 'button';
+    nb.innerHTML = LIST_ICON_PLUS + '<span>新建名单</span>';
+    nb.addEventListener('click', function(){ closePop(); newList(); });
+    popEl.appendChild(nb);
+    popEl.classList.add('show');
+    positionPop(btn);
+  }
+  $('btnListSwitch').addEventListener('click', function(){ openListsPop(this); });
+  $('btnListNew').addEventListener('click', function(){ newList(); });
 
   /* ========== 主题 / 密度 ========== */
   var ICON_SUN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>';
@@ -760,13 +1022,24 @@
       r.onload = function(){
         var d;
         try{ d = JSON.parse(r.result); }catch(e){ toast('文件格式不正确'); return; }
-        if(!d || !Array.isArray(d.people)){ toast('不是有效的名单备份'); return; }
-        confirmDlg('导入备份', '备份含 <b>' + d.people.length + '</b> 人，导入将覆盖当前名单（' + state.people.length + ' 人）。是否继续？', '导入')
+        var backupLists = null;
+        if(d && Array.isArray(d.lists) && d.lists.length) backupLists = d.lists;   /* 新格式：多名单 */
+        else if(d && Array.isArray(d.people)) backupLists = [d];                   /* 旧格式：单名单 */
+        if(!backupLists){ toast('不是有效的名单备份'); return; }
+        var totalP = backupLists.reduce(function(s, l){ return s + (Array.isArray(l.people) ? l.people.length : 0); }, 0);
+        confirmDlg('导入备份', '备份含 <b>' + backupLists.length + '</b> 个名单、共 <b>' + totalP + '</b> 人，导入将<b>替换当前全部名单</b>（现有 ' + lists.length + ' 个 / ' + state.people.length + ' 人）。是否继续？', '导入')
           .then(function(ok){
             if(!ok) return;
-            pushUndo();
-            applyData(d); resetView(); render(); flush();
-            toast('已导入备份（' + state.people.length + ' 人）', { label:'撤销', fn:undo });
+            lists = backupLists.map(normalizeList);
+            activeId = lists[0].id;
+            undoStack = [];
+            applyActiveList();
+            if(d.theme === 'dark' || d.theme === 'light') state.theme = d.theme;
+            if(d.density === 'compact' || d.density === 'comfortable') state.density = d.density;
+            if(typeof d.confirmMark === 'boolean') state.confirmMark = d.confirmMark;
+            applyTheme(); applyDensity();
+            render(); updateListBar(); flush();
+            toast('已导入 ' + lists.length + ' 个名单（共 ' + totalP + ' 人）');
           });
       };
       r.readAsText(f);
@@ -797,8 +1070,8 @@
   }
 
   /* ---------- 备份时间记录 ---------- */
-  function markBackup(){ try{ localStorage.setItem(STORE_KEY + '_backup', String(Date.now())); }catch(e){} }
-  function lastBackupAt(){ try{ return parseInt(localStorage.getItem(STORE_KEY + '_backup') || '0', 10) || 0; }catch(e){ return 0; } }
+  function markBackup(){ try{ localStorage.setItem(LISTS_KEY + '_backup', String(Date.now())); }catch(e){} }
+  function lastBackupAt(){ try{ return parseInt(localStorage.getItem(LISTS_KEY + '_backup') || '0', 10) || 0; }catch(e){ return 0; } }
 
   /* ---------- 导出 CSV ---------- */
   function exportCsv(){
@@ -1038,7 +1311,7 @@
       $('mask').addEventListener('transitionend', function(){});
     });
   }
-  function promptDlg(title, label, placeholder){
+  function promptDlg(title, label, placeholder, okText){
     return new Promise(function(resolve){
       var answered = false;
       openModal({
@@ -1047,7 +1320,7 @@
               '</label><input type="text" id="__promptInput" placeholder="' + esc(placeholder||'') + '">',
         buttons: [
           { text:'取消', onClick: function(){ if(!answered){ answered = true; resolve(null); } } },
-          { text:'添加', cls:'btn-primary', onClick: function(dlg){
+          { text: okText || '添加', cls:'btn-primary', onClick: function(dlg){
               if(answered) return;
               answered = true;
               resolve((dlg.querySelector('#__promptInput').value || '').trim());
@@ -1300,6 +1573,7 @@
     $('tabDone').textContent = '仅' + state.doneLabel;
     $('tabUndone').textContent = '仅' + state.undoneLabel;
     updateBadges();
+    updateListBar();
 
     var list = $('list');
     var items = visiblePeople();
@@ -1381,10 +1655,20 @@
     if(!chip) return;
     var p = state.people.filter(function(x){ return x.id === chip.dataset.id; })[0];
     if(!p) return;
-    pushUndo();
-    p.done = !p.done;
-    save(); render();
-    if(rollMode) highlightNext();
+    var toLabel = p.done ? state.undoneLabel : state.doneLabel;
+    function doToggle(){
+      pushUndo();
+      p.done = !p.done;
+      save(); render();
+      if(rollMode) highlightNext();
+    }
+    if(state.confirmMark){
+      /* 防误触：切换登记状态前先确认 */
+      confirmDlg('标记确认', '将「<b>' + esc(p.name) + '</b>」标记为<b>' + esc(toLabel) + '</b>？', esc(toLabel))
+        .then(function(ok){ if(ok) doToggle(); });
+    }else{
+      doToggle();
+    }
   });
 
   /* ========== 粘贴识别页交互 ========== */
@@ -1513,7 +1797,11 @@
             '<input type="text" id="setDone" maxlength="12" value="' + esc(state.doneLabel) + '"></div>' +
             '<div class="field"><label>未登记名称（可自定义）</label>' +
             '<input type="text" id="setUndone" maxlength="12" value="' + esc(state.undoneLabel) + '"></div>' +
-            '<div style="font-size:12.5px;color:#6b7280;">例如改成「已到 / 未到」「已缴费 / 未缴费」</div>',
+            '<div class="field" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line);">' +
+            '<label class="ckrow"><input type="checkbox" id="setConfirm"' + (state.confirmMark ? ' checked' : '') + '>' +
+            '<span>点击人名切换登记状态时弹出确认' +
+            '<span class="hint">防止误触；关闭后点击即时切换（配合「快速点名」更顺手）</span></span></label></div>' +
+            '<div style="font-size:12.5px;color:var(--muted);">例如改成「已到 / 未到」「已缴费 / 未缴费」</div>',
       buttons: [
         { text:'恢复默认', onClick: function(){
             state.doneLabel = DEFAULTS.doneLabel; state.undoneLabel = DEFAULTS.undoneLabel;
@@ -1522,7 +1810,8 @@
         { text:'保存', cls:'btn-primary', onClick: function(dlg){
             state.doneLabel = (dlg.querySelector('#setDone').value.trim() || DEFAULTS.doneLabel);
             state.undoneLabel = (dlg.querySelector('#setUndone').value.trim() || DEFAULTS.undoneLabel);
-            save(); render(); toast('名称已更新');
+            state.confirmMark = dlg.querySelector('#setConfirm').checked;
+            save(); render(); toast('设置已保存');
           } }
       ]
     });
@@ -1595,6 +1884,18 @@
   }
   var popEl = $('pop');
   function closePop(){ popEl.classList.remove('show'); popEl.innerHTML = ''; }
+  /* 弹出定位：优先在按钮上方，空间不足改下方；弹出原点对齐触发按钮 */
+  function positionPop(btn){
+    var r = btn.getBoundingClientRect();
+    var w = popEl.offsetWidth, h = popEl.offsetHeight;
+    var left = Math.min(Math.max(8, r.left + r.width/2 - w/2), window.innerWidth - w - 8);
+    var top = r.top - h - 10;
+    if(top < 8) top = r.top + r.height + 10;
+    popEl.style.left = left + 'px';
+    popEl.style.top = top + 'px';
+    var ox = Math.max(0, Math.min(100, (r.left + r.width/2 - left) / w * 100));
+    popEl.style.setProperty('--pop-origin', ox + '% ' + (top < r.top ? 100 : 0) + '%');
+  }
   function openPop(key, btn){
     var items = menus()[key] || [];
     if(popEl.dataset.key === key && popEl.classList.contains('show')){ closePop(); return; }
@@ -1610,23 +1911,14 @@
       popEl.appendChild(b);
     });
     popEl.classList.add('show');
-    var r = btn.getBoundingClientRect();
-    var w = popEl.offsetWidth, h = popEl.offsetHeight;
-    var left = Math.min(Math.max(8, r.left + r.width/2 - w/2), window.innerWidth - w - 8);
-    var top = r.top - h - 10;
-    if(top < 8) top = r.top + r.height + 10;
-    popEl.style.left = left + 'px';
-    popEl.style.top = top + 'px';
-    /* 弹出原点对齐触发按钮：向上弹出锚底部，向下弹出锚顶部 */
-    var ox = Math.max(0, Math.min(100, (r.left + r.width/2 - left) / w * 100));
-    popEl.style.setProperty('--pop-origin', ox + '% ' + (top < r.top ? 100 : 0) + '%');
+    positionPop(btn);
   }
   $('dock').addEventListener('click', function(e){
     var btn = e.target.closest('[data-menu]');
     if(btn){ openPop(btn.dataset.menu, btn); }
   });
   document.addEventListener('click', function(e){
-    if(!popEl.contains(e.target) && !e.target.closest('[data-menu]')) closePop();
+    if(!popEl.contains(e.target) && !e.target.closest('[data-menu]') && !e.target.closest('#btnListSwitch')) closePop();
   });
   window.addEventListener('resize', closePop);
   document.addEventListener('keydown', function(e){
@@ -1804,7 +2096,11 @@
 
   if(restored){
     if(window.__lastSavedAt) setSaveTip('saved', '已恢复 ' + stamp(window.__lastSavedAt) + ' 的内容');
-    setTimeout(function(){ toast('已恢复上次退出时的名单（' + state.people.length + ' 人）'); }, 500);
+    var cur = currentList();
+    setTimeout(function(){
+      toast('已恢复名单「' + (cur ? cur.name : '') + '」（' + state.people.length + ' 人）' +
+            (lists.length > 1 ? ' · 共 ' + lists.length + ' 个名单，点顶部名称可切换' : ''));
+    }, 500);
     if($('pasteBox').value) doParse();
   }else if(STORE_OK){
     setSaveTip('', '自动保存已开启');
