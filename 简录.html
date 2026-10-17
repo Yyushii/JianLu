@@ -1984,7 +1984,7 @@
   });
 
   /* ========== 导出截图 ========== */
-  var FONT = '"Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif';
+  var FONT = "'Microsoft YaHei','PingFang SC','Hiragino Sans GB',sans-serif";
   function shotHtml(){
     var items = visiblePeople();
     var doneN = state.people.filter(function(p){ return p.done; }).length;
@@ -2035,7 +2035,7 @@
   function renderShotCanvas(){
     var W = 880;
     var html = shotHtml();
-    var H = Math.max(200, measureHeight(html, W));
+    var H = Math.max(200, measureHeight(html, W) || 600);
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '">'
       + '<foreignObject x="0" y="0" width="' + W + '" height="' + H + '">'
       + '<div xmlns="http://www.w3.org/1999/xhtml" style="width:' + W + 'px;background:#ffffff;">'
@@ -2081,25 +2081,33 @@
   }
   function shareImage(){
     if(!visiblePeople().length){ toast('当前没有可分享的人员'); return; }
-    toast('正在生成分享图片…');
+    var inApp = !!(window.Android && window.Android.shareFile);
+    if(!inApp) toast('正在生成分享图片…');
     renderShotCanvas().then(function(cv){
       cv.toBlob(function(blob){
         if(!blob){ toast('图片生成失败'); return; }
         var fname = fileName();
+        /* APP 内必须走原生分享：WebView 的 navigator.share 要求"用户手势"，
+           图片生成是异步的，等生成完手势窗口已过，会静默拒绝（表现为点了没反应） */
+        if(inApp){
+          var r = new FileReader();
+          r.onload = function(){
+            try{ window.Android.shareFile(String(r.result).split(',')[1] || '', fname); }
+            catch(e){ toast('分享失败，请重试'); }
+          };
+          r.onerror = function(){ toast('读取图片失败'); };
+          r.readAsDataURL(blob);
+          return;
+        }
         try{
           var file = new File([blob], fname, { type:'image/png' });
           if(navigator.canShare && navigator.canShare({ files:[file] })){
             navigator.share({ files:[file], title:'简录' })
-              .then(function(){ toast('已分享'); }, function(){});
+              .then(function(){ toast('已分享'); },
+                    function(){ downloadBlob(blob, fname); toast('已保存图片，可在相册里分享'); });
             return;
           }
         }catch(e){}
-        if(window.Android && window.Android.shareFile){
-          var r = new FileReader();
-          r.onload = function(){ window.Android.shareFile(String(r.result).split(',')[1] || '', fname); };
-          r.readAsDataURL(blob);
-          return;
-        }
         downloadBlob(blob, fname);
         toast('图片已保存，分享时选择该图片即可');
       }, 'image/png');
@@ -2122,18 +2130,20 @@
     markBackup();
     var fname = '简录_' + fileStamp() + '.csv';
     var content = csvText();
-    try{
-      var file = new File([content], fname, { type:'text/csv' });
-      if(navigator.canShare && navigator.canShare({ files:[file] })){
-        navigator.share({ files:[file], title:'简录' })
-          .then(function(){ toast('已分享'); }, function(){});
-        return;
-      }
-    }catch(e){}
+    /* APP 内优先原生分享：行为确定，不依赖 WebView 对 Web Share 的支持程度 */
     if(window.Android && window.Android.shareFile){
       window.Android.shareFile(btoa(unescape(encodeURIComponent(content))), fname);
       return;
     }
+    try{
+      var file = new File([content], fname, { type:'text/csv' });
+      if(navigator.canShare && navigator.canShare({ files:[file] })){
+        navigator.share({ files:[file], title:'简录' })
+          .then(function(){ toast('已分享'); },
+                function(){ downloadText(content, fname, 'text/csv'); toast('表格已导出（Excel 可直接打开）'); });
+        return;
+      }
+    }catch(e){}
     downloadText(content, fname, 'text/csv');
     toast('表格已导出（Excel 可直接打开）');
   }
