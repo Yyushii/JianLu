@@ -1019,8 +1019,13 @@
   var ICON_ROWS_C = '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>';
   function applyTheme(){
     document.documentElement.dataset.theme = state.theme;
+    var barColor = state.theme === 'dark' ? '#0f1420' : '#f2f5fa';
     var m = document.querySelector('meta[name="theme-color"]');
-    if(m) m.setAttribute('content', state.theme === 'dark' ? '#0f1420' : '#f2f5fa');
+    if(m) m.setAttribute('content', barColor);
+    /* APP 内：让系统状态栏/导航栏跟随主题（window.Android 仅在 APK 中存在） */
+    if(window.Android && window.Android.setBars){
+      try{ window.Android.setBars(barColor, state.theme === 'dark'); }catch(e){}
+    }
     var b = $('btnTheme');
     if(b){
       b.innerHTML = state.theme === 'dark' ? ICON_SUN : ICON_MOON;
