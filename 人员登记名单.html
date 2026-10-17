@@ -477,7 +477,42 @@
     #pasteBox{min-height:120px;flex:1.2;}
     .preview{min-height:110px;}
   }
+  /* ---------- 实时共享房间 ---------- */
+  .roomchip{
+    display:inline-flex;align-items:center;gap:5px;flex:none;
+    background:var(--card);border:1px solid var(--line);border-radius:99px;
+    padding:3px 10px;font-size:11.5px;font-weight:600;color:var(--muted);cursor:pointer;
+    transition:border-color 160ms,color 160ms,background-color 160ms;
+  }
+  .roomchip svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+  .roomchip .dot{width:6px;height:6px;border-radius:50%;background:var(--dot);flex:none;}
+  .roomchip.ok{color:var(--ok);}
+  .roomchip.ok .dot{background:var(--ok);}
+  .roomchip.syncing{color:var(--primary);}
+  .roomchip.syncing .dot{background:var(--primary);animation:blink .9s infinite;}
+  .roomchip.fail{color:var(--danger);}
+  .roomchip.fail .dot{background:var(--danger);}
+  .room-code-big{font-size:25px;font-weight:800;letter-spacing:.22em;text-align:center;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--primary);padding:4px 0 2px;}
+  .room-link-row{display:flex;gap:8px;margin-top:10px;}
+  .room-link-row input{flex:1;min-width:0;font-size:11.5px;font-family:ui-monospace,Menlo,Consolas,monospace;}
+  .room-status{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);margin-top:12px;}
+  .room-status .dot{width:7px;height:7px;border-radius:50%;background:var(--dot);flex:none;}
+  .room-status.ok .dot{background:var(--ok);}
+  .room-status.syncing .dot{background:var(--primary);animation:blink .9s infinite;}
+  .room-status.fail .dot{background:var(--danger);}
+  .room-sep{display:flex;align-items:center;gap:10px;margin:16px 0 12px;font-size:11.5px;color:var(--faint);}
+  .room-sep::before,.room-sep::after{content:"";flex:1;height:1px;background:var(--line);}
+  .room-hint{font-size:12px;color:var(--muted);line-height:1.65;margin-top:10px;}
+  .room-kv{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;padding:6px 0;border-bottom:1px dashed var(--line);}
+  .room-kv:last-child{border-bottom:none;}
+  .room-kv b{font-weight:600;color:var(--text);}
+  .room-kv span{color:var(--muted);flex:none;}
+  .room-btns{display:flex;gap:8px;margin-top:14px;}
+  .room-btns button{flex:1;}
 </style>
+```
+是的，把 `.room-*` 样式插到 `</style>` 前（原 `</style>` 已被替换包含）。等等——我的 new_string 以 `</style>` 结尾，old_string 应该就是 `</style>`。但我上面写的 old_string 是 `\n</style>`？让我确认：old_string = "</style>"，new_string = 样式 + "</style>"。但 `</style>` 在文件中只出现一次（line 480）？grep 确认一下。文件里可能只有一处。直接用 `</style>` 作为锚点。
 </head>
 <body>
 <div class="app">
@@ -510,6 +545,7 @@
   <div class="saverow">
     <div class="bar"><i id="barDone"></i></div>
     <span class="savetip" id="saveTip"><i></i><span id="saveTipText">自动保存已开启</span></span>
+    <button class="roomchip" id="roomChip" type="button" title="实时共享"></button>
   </div>
 
   <!-- 名单：主区域 -->
@@ -530,7 +566,7 @@
     <div id="list"></div>
   </div>
 
-  <div class="foot-note">数据保存在本机浏览器 · 快捷键 <span class="kbd">Ctrl/⌘ + F</span> 查找 · <span class="kbd">Ctrl/⌘ + Z</span> 撤销</div>
+  <div class="foot-note">数据自动保存 · 点「共享」可创建房间实时同步给同事 · 快捷键 <span class="kbd">Ctrl/⌘ + F</span> 查找 · <span class="kbd">Ctrl/⌘ + Z</span> 撤销</div>
 </div>
 
 <!-- 全屏子页面：粘贴名单自动识别（从底部「导入」进入） -->
@@ -735,6 +771,7 @@
       localStorage.setItem(LISTS_KEY, JSON.stringify(snapshot()));
       STORE_OK = true;
       setSaveTip('saved', '已自动保存 ' + stamp(Date.now()));
+      schedulePush();
       return true;
     }catch(e){
       STORE_OK = false;
@@ -1835,7 +1872,8 @@
     openfile:'<path d="M12 16V5M8 9l4-4 4 4"/><path d="M4 19h16"/>',
     image:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4.5 18l5-5 3.5 3.5 3-3L20 18"/>',
     text:'<path d="M5 5h14M5 10h14M5 15h9"/>',
-    table:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M10 10v10"/>'
+    table:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M10 10v10"/>',
+    cloud:'<path d="M6.5 17.5h10a4 4 0 00.5-7.96A6 6 0 006.3 9.7a4.75 4.75 0 00.2 7.8z"/>'
   };
   function menus(){
     return {
@@ -1846,6 +1884,8 @@
         { i:'demo',  t:'载入示例名单', f:function(){ openPastePage(true); } }
       ],
       share: [
+        { i:'cloud', t:'实时共享房间…', f:openSharePanel },
+        { sep:true },
         { i:'image', t:'分享图片', f:shareImage },
         { i:'text',  t:'分享文字', f:shareText },
         { i:'table', t:'分享表格（CSV）', f:shareCsv }
@@ -2083,6 +2123,530 @@
     toast('表格已导出（Excel 可直接打开）');
   }
 
+  /* ========== 实时共享房间（云同步） ========== */
+  var CLOUD_ENDPOINT = 'https://rollcall-share.app.workbuddy.host';
+  var CLOUD_KEY      = 'wbpk_wSxzjzRrkvVPjU98qazKTm_mckBwB40VkQjGXM2Ldg9sRK92FbON25q';
+  var CLOUD_RELAY    = 'https://www.workbuddy.cn/v2/as/genie-baas/oauth';
+  var SDK_URL        = 'https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js';
+  var ROOM_KEY       = 'rollcall_room_v1';
+  var SHARE_ORIGIN   = 'https://rollcall-share.app.workbuddy.host';
+  var CODE_ALPHABET  = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+  var sync = {
+    cloud: null, loading: null, failed: false,
+    room: null,             /* { code } */
+    joining: false,         /* 加入后首次拉取中：整体采用房间数据 */
+    pushing: false, pushQueued: false, pushTimer: null,
+    pulling: false, pullTimer: null,
+    lastPushed: null,       /* 上次成功推送的快照 */
+    lastRemoteSig: null,    /* 上次拉取到的远端签名（无变化则跳过） */
+    lastOkAt: 0, lastErr: ''
+  };
+  var sharePanel = null, sharePanelSig = '';
+
+  function syncCloudIcon(){ return '<svg viewBox="0 0 24 24">' + ICON.cloud + '</svg>'; }
+
+  /* ---- SDK 懒加载（加载失败不影响本地功能） ---- */
+  function ensureCloud(){
+    if(sync.cloud) return Promise.resolve(sync.cloud);
+    if(sync.failed) return Promise.reject(new Error('cloud-unavailable'));
+    if(sync.loading) return sync.loading;
+    sync.loading = new Promise(function(resolve, reject){
+      var s = document.createElement('script');
+      var settled = false;
+      var timer = setTimeout(function(){
+        if(settled) return; settled = true;
+        sync.failed = true; sync.loading = null;
+        reject(new Error('sdk-timeout'));
+      }, 12000);
+      s.src = SDK_URL;
+      s.onload = function(){
+        if(settled) return; settled = true; clearTimeout(timer);
+        try{
+          var WB = window.WorkBuddyCloud;
+          if(!WB || !WB.createWorkBuddyCloud) throw new Error('sdk-shape');
+          sync.cloud = WB.createWorkBuddyCloud({
+            endpoint: CLOUD_ENDPOINT,
+            oauthRelayBaseUrl: CLOUD_RELAY,
+            publishableKey: CLOUD_KEY
+          });
+          resolve(sync.cloud);
+        }catch(e){
+          sync.failed = true; sync.loading = null;
+          reject(e);
+        }
+      };
+      s.onerror = function(){
+        if(settled) return; settled = true; clearTimeout(timer);
+        sync.failed = true; sync.loading = null;
+        reject(new Error('sdk-load-error'));
+      };
+      document.head.appendChild(s);
+    });
+    return sync.loading;
+  }
+
+  /* ---- 可同步快照 / 差异 ---- */
+  function syncSnapshot(){
+    commitToList();
+    return {
+      lists: lists.map(function(l){
+        return {
+          id: l.id, name: l.name, doneLabel: l.doneLabel, undoneLabel: l.undoneLabel,
+          people: l.people.map(function(p, i){
+            return { id: p.id, name: p.name, done: !!p.done, pos: i };
+          })
+        };
+      })
+    };
+  }
+  function diffSnapshot(cur, prev){
+    var d = { newLists:[], editLists:[], delLists:[], newPeople:[], editPeople:[], delPeople:[] };
+    var pl = {}, cl = {};
+    (prev.lists || []).forEach(function(l){ pl[l.id] = l; });
+    (cur.lists || []).forEach(function(l){ cl[l.id] = l; });
+    Object.keys(cl).forEach(function(id){
+      var c = cl[id], p = pl[id];
+      if(!p) d.newLists.push(c);
+      else if(c.name !== p.name || c.doneLabel !== p.doneLabel || c.undoneLabel !== p.undoneLabel) d.editLists.push(c);
+    });
+    Object.keys(pl).forEach(function(id){ if(!cl[id]) d.delLists.push(pl[id]); });
+    var pp = {}, cp = {};
+    (prev.lists || []).forEach(function(l){ (l.people || []).forEach(function(p){ pp[l.id + '|' + p.id] = { list:l.id, p:p }; }); });
+    (cur.lists || []).forEach(function(l){ (l.people || []).forEach(function(p){ cp[l.id + '|' + p.id] = { list:l.id, p:p }; }); });
+    Object.keys(cp).forEach(function(k){
+      var c = cp[k], p = pp[k];
+      if(!p) d.newPeople.push(c);
+      else if(c.p.name !== p.p.name || c.p.done !== p.p.done || c.p.pos !== p.p.pos) d.editPeople.push(c);
+    });
+    Object.keys(pp).forEach(function(k){ if(!cp[k]) d.delPeople.push(pp[k]); });
+    return d;
+  }
+
+  /* ---- 推送：本地 → 云端 ---- */
+  function schedulePush(){
+    if(!sync.room) return;
+    updateRoomChip();
+    var d = diffSnapshot(syncSnapshot(), sync.lastPushed || { lists: [] });
+    var hasDel = d.delLists.length || d.delPeople.length;
+    clearTimeout(sync.pushTimer);
+    sync.pushTimer = setTimeout(pushRoom, hasDel ? 0 : 350);
+  }
+  function pushRoom(){
+    if(!sync.room || !sync.cloud) return Promise.resolve();
+    if(sync.pushing){ sync.pushQueued = true; return Promise.resolve(); }
+    var code = sync.room.code;
+    var cur = syncSnapshot();
+    var d = diffSnapshot(cur, sync.lastPushed || { lists: [] });
+    var ops = [];
+    d.delPeople.forEach(function(x){
+      ops.push(sync.cloud.database.from('rollcall_people').delete()
+        .eq('room_code', code).eq('list_id', x.list).eq('person_id', x.p.id));
+    });
+    d.delLists.forEach(function(l){
+      ops.push(sync.cloud.database.from('rollcall_people').delete().eq('room_code', code).eq('list_id', l.id));
+      ops.push(sync.cloud.database.from('rollcall_lists').delete().eq('room_code', code).eq('list_id', l.id));
+    });
+    var listRows = d.newLists.concat(d.editLists).map(function(l){
+      return { room_code:code, list_id:l.id, name:l.name, done_label:l.doneLabel,
+               undone_label:l.undoneLabel, updated_at:new Date().toISOString() };
+    });
+    if(listRows.length) ops.push(sync.cloud.database.from('rollcall_lists').upsert(listRows));
+    var peopleRows = d.newPeople.concat(d.editPeople).map(function(x){
+      return { room_code:code, list_id:x.list, person_id:x.p.id, name:x.p.name,
+               done:x.p.done, pos:x.p.pos, updated_at:new Date().toISOString() };
+    });
+    if(peopleRows.length) ops.push(sync.cloud.database.from('rollcall_people').upsert(peopleRows));
+    if(!ops.length){ sync.lastPushed = cur; updateRoomChip(); return Promise.resolve(); }
+    sync.pushing = true; updateRoomChip();
+    return Promise.all(ops).then(function(){
+      sync.pushing = false;
+      sync.lastPushed = cur;
+      sync.lastOkAt = Date.now();
+      sync.lastErr = '';
+      updateRoomChip();
+      if(sync.pushQueued){ sync.pushQueued = false; pushRoom(); }
+    }).catch(function(){
+      sync.pushing = false;
+      sync.lastErr = 'push';
+      updateRoomChip();
+      clearTimeout(sync.pushTimer);
+      sync.pushTimer = setTimeout(pushRoom, 5000);
+    });
+  }
+
+  /* ---- 拉取：云端 → 本地 ---- */
+  function canonRemote(lrows, prows){
+    var ls = lrows.slice().sort(function(a,b){ return a.list_id < b.list_id ? -1 : 1; })
+      .map(function(l){
+        var ps = prows.filter(function(r){ return r.list_id === l.list_id; })
+          .sort(function(a,b){ return (a.pos - b.pos) || (a.person_id < b.person_id ? -1 : 1); })
+          .map(function(r){ return [r.person_id, r.name, r.done ? 1 : 0, r.pos]; });
+        return [l.list_id, l.name, l.done_label, l.undone_label, ps];
+      });
+    return JSON.stringify(ls);
+  }
+  function pullRoom(){
+    if(!sync.room || !sync.cloud || sync.pulling) return Promise.resolve();
+    var code = sync.room.code;
+    sync.pulling = true; updateRoomChip();
+    return Promise.all([
+      sync.cloud.database.from('rollcall_lists').select('*').eq('room_code', code),
+      sync.cloud.database.from('rollcall_people').select('*').eq('room_code', code)
+    ]).then(function(res){
+      sync.pulling = false;
+      var lr = res[0], pr = res[1];
+      if(lr.error || pr.error){
+        sync.lastErr = 'pull'; updateRoomChip();
+        if(sync.joining) joinFailed();
+        return;
+      }
+      var joining = sync.joining;
+      sync.joining = false;
+      var lrows = lr.data || [], prows = pr.data || [];
+      if(!lrows.length && !prows.length){
+        /* 房间行是否还在（被删则自动退出） */
+        return sync.cloud.database.from('rollcall_rooms').select('room_code').eq('room_code', code).maybeSingle()
+          .then(function(r){
+            if(!r.error && !r.data){
+              leaveRoom(true);
+              toast('共享房间已被删除，已退出房间（本机数据保留）');
+            }else if(!r.error){
+              adoptRemote(lrows, prows, joining);
+              sync.lastErr = '';
+              updateRoomChip();
+            }else if(joining){
+              joinFailed();
+            }
+          });
+      }
+      var sig = canonRemote(lrows, prows);
+      if(sig === sync.lastRemoteSig){ sync.lastErr = ''; updateRoomChip(); return; }
+      sync.lastRemoteSig = sig;
+      adoptRemote(lrows, prows, joining);
+      sync.lastErr = '';
+      updateRoomChip();
+    }).catch(function(){
+      sync.pulling = false; sync.lastErr = 'pull'; updateRoomChip();
+      if(sync.joining) joinFailed();
+    });
+  }
+  /* 加入失败：放弃进房，保留本机数据 */
+  function joinFailed(){
+    sync.joining = false;
+    leaveRoom(true);
+    toast('加入房间失败：无法连接云端，请检查网络后重试');
+  }
+  /* 采用远端数据；joining 时整体替换，否则保留本地尚未推送的新增/修改 */
+  function adoptRemote(lrows, prows, joining){
+    var cur = syncSnapshot();
+    var pend = diffSnapshot(cur, sync.lastPushed || { lists: [] });
+    var pendPerson = {}, pendList = {};
+    if(!joining){
+      pend.newPeople.concat(pend.editPeople).forEach(function(x){ pendPerson[x.list + '|' + x.p.id] = x.p; });
+      pend.newLists.concat(pend.editLists).forEach(function(l){ pendList[l.id] = l; });
+    }
+
+    var byList = {};
+    prows.forEach(function(r){ (byList[r.list_id] = byList[r.list_id] || []).push(r); });
+    var localUI = {};
+    lists.forEach(function(l){ localUI[l.id] = l; });
+
+    var merged = lrows.map(function(lr){
+      var loc = localUI[lr.list_id];
+      var people = (byList[lr.list_id] || []).slice()
+        .sort(function(a,b){ return (a.pos - b.pos) || (a.person_id < b.person_id ? -1 : 1); })
+        .map(function(r){
+          var lp = pendPerson[lr.list_id + '|' + r.person_id];
+          return lp ? { id: lp.id, name: lp.name, done: lp.done }
+                    : { id: r.person_id, name: r.name, done: !!r.done };
+        });
+      if(loc){
+        loc.people.forEach(function(lp){
+          var k = lr.list_id + '|' + lp.id;
+          if(pendPerson[k] && !people.some(function(x){ return x.id === lp.id; }))
+            people.push({ id: lp.id, name: lp.name, done: lp.done });
+        });
+      }
+      var meta = pendList[lr.list_id] || lr;
+      return {
+        id: lr.list_id,
+        name: meta.name || lr.name,
+        doneLabel: meta.doneLabel || lr.done_label,
+        undoneLabel: meta.undoneLabel || lr.undone_label,
+        people: people,
+        filter: loc ? loc.filter : 'all',
+        search: loc ? loc.search : '',
+        allowDup: loc ? !!loc.allowDup : false,
+        draft: loc ? loc.draft : '',
+        rollMode: loc ? !!loc.rollMode : false,
+        savedAt: loc ? loc.savedAt : 0
+      };
+    });
+    /* 本地新建尚未推送的名单：保留 */
+    Object.keys(pendList).forEach(function(id){
+      if(!merged.some(function(m){ return m.id === id; })){
+        var loc = localUI[id];
+        if(loc) merged.push(loc);
+      }
+    });
+    if(!merged.length) return;
+    lists = merged.map(normalizeList);
+    if(!lists.some(function(l){ return l.id === activeId; })) activeId = lists[0].id;
+    undoStack = [];
+    applyActiveList();
+    /* 刚被远端覆盖的部分视为已推送；只有本地未推送的新增/修改需要推 */
+    var eq = syncSnapshot();
+    eq.lists = eq.lists.map(function(l){
+      return {
+        id:l.id, name:l.name, doneLabel:l.doneLabel, undoneLabel:l.undoneLabel,
+        people: l.people.filter(function(p){ return !pendPerson[l.id + '|' + p.id]; })
+                        .map(function(p, i){ return { id:p.id, name:p.name, done:p.done, pos:i }; })
+      };
+    }).filter(function(l){ return !pendList[l.id]; });
+    sync.lastPushed = eq;
+    save();
+    render(); updateListBar();
+  }
+
+  /* ---- 房间生命周期 ---- */
+  function genRoomCode(){
+    var c = '';
+    for(var i = 0; i < 6; i++) c += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+    return c;
+  }
+  function createRoom(){
+    return ensureCloud().then(function(){
+      var tryCode = function(n){
+        var code = genRoomCode();
+        return sync.cloud.database.from('rollcall_rooms')
+          .insert({ room_code: code, name: '登记房间' })
+          .then(function(r){
+            if(r.error){
+              if(r.error.code === '23505' && n < 3) return tryCode(n + 1);
+              throw r.error;
+            }
+            enterRoom(code, true);
+            return code;
+          });
+      };
+      return tryCode(0);
+    });
+  }
+  function joinRoom(code){
+    code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if(code.length !== 6) return Promise.reject(new Error('bad-code'));
+    return ensureCloud().then(function(){
+      return sync.cloud.database.from('rollcall_rooms').select('room_code').eq('room_code', code).maybeSingle();
+    }).then(function(r){
+      if(r.error) throw r.error;
+      if(!r.data) throw new Error('room-not-found');
+      enterRoom(code, false);
+      return code;
+    });
+  }
+  function enterRoom(code, isNew){
+    sync.room = { code: code };
+    try{ localStorage.setItem(ROOM_KEY, code); }catch(e){}
+    sync.lastPushed = { lists: [] };
+    sync.lastRemoteSig = null;
+    sync.lastErr = '';
+    sync.joining = !isNew;
+    startSyncLoop();
+    if(isNew) pushRoom(); else pullRoom();
+    updateRoomChip();
+    renderSharePanelIfOpen();
+  }
+  function leaveRoom(deleted){
+    stopSyncLoop();
+    clearTimeout(sync.pushTimer);
+    sync.room = null;
+    sync.lastPushed = null;
+    sync.lastRemoteSig = null;
+    try{ localStorage.removeItem(ROOM_KEY); }catch(e){}
+    updateRoomChip();
+    renderSharePanelIfOpen();
+    if(!deleted) toast('已退出共享房间，数据仍保存在本机');
+  }
+  function deleteRoom(){
+    if(!sync.room) return;
+    var code = sync.room.code;
+    confirmDlg('删除共享房间',
+      '将删除房间 <b>' + esc(code) + '</b> 的全部云端数据，<b>所有人</b>都会退出且无法恢复。各设备本机数据保留。', '删除')
+      .then(function(ok){
+        if(!ok) return;
+        ensureCloud().then(function(){
+          return Promise.all([
+            sync.cloud.database.from('rollcall_people').delete().eq('room_code', code),
+            sync.cloud.database.from('rollcall_lists').delete().eq('room_code', code),
+            sync.cloud.database.from('rollcall_rooms').delete().eq('room_code', code)
+          ]);
+        }).then(function(){
+          leaveRoom(true);
+          toast('共享房间已删除');
+        }).catch(function(){
+          toast('删除失败，请稍后重试');
+        });
+      });
+  }
+  function startSyncLoop(){
+    stopSyncLoop();
+    sync.pullTimer = setInterval(pullRoom, 2000);
+  }
+  function stopSyncLoop(){ if(sync.pullTimer){ clearInterval(sync.pullTimer); sync.pullTimer = null; } }
+  document.addEventListener('visibilitychange', function(){
+    if(!sync.room) return;
+    if(document.hidden){ stopSyncLoop(); }
+    else { pullRoom(); startSyncLoop(); }
+  });
+
+  /* ---- 状态显示 ---- */
+  function roomStateClass(){
+    if(!sync.room) return 'off';
+    if(sync.pushing || sync.pulling) return 'syncing';
+    if(sync.lastErr) return 'fail';
+    return 'ok';
+  }
+  function roomStateText(){
+    if(!sync.room) return '未共享';
+    if(sync.pushing) return '上传中…';
+    if(sync.pulling) return '同步中…';
+    if(sync.lastErr) return '同步失败';
+    if(sync.lastOkAt) return '已同步 ' + stamp(sync.lastOkAt);
+    return '已连接';
+  }
+  function updateRoomChip(){
+    var el = $('roomChip');
+    if(!el) return;
+    if(!sync.room){
+      el.className = 'roomchip';
+      el.innerHTML = syncCloudIcon() + '<span>共享</span>';
+      el.title = '开启实时共享：创建或加入房间';
+      return;
+    }
+    el.className = 'roomchip ' + roomStateClass();
+    el.innerHTML = syncCloudIcon() + '<span>' + esc(sync.room.code) + '</span><i class="dot"></i>';
+    el.title = '共享房间 ' + sync.room.code + ' · ' + roomStateText() + '（点击管理）';
+  }
+  $('roomChip').addEventListener('click', openSharePanel);
+
+  /* ---- 共享面板 ---- */
+  function openSharePanel(){
+    sharePanelSig = '';
+    sharePanel = openModal({
+      title: '实时共享房间',
+      body: '<div class="room-hint" style="margin-top:0">加载中…</div>',
+      buttons: [ { text:'关闭', cls:'btn-primary' } ]
+    });
+    renderSharePanelIfOpen();
+    return sharePanel;
+  }
+  function renderSharePanelIfOpen(){
+    if(!sharePanel || !$('mask').classList.contains('show')){ sharePanel = null; return; }
+    var body = sharePanel.querySelector('.body');
+    if(!body) return;
+    var sig = (sync.room ? sync.room.code : '-') + '|' + roomStateClass();
+    if(sig === sharePanelSig) return;
+    sharePanelSig = sig;
+    if(!sync.room){
+      body.innerHTML =
+        '<div class="room-hint" style="margin-top:0">创建房间后，把<b>房间号</b>或<b>链接</b>发给同事 —— 对方打开链接或输入房间号，就能<b>实时</b>看到登记进度，也可以一起标记。无需注册登录。</div>' +
+        '<div class="room-btns"><button class="btn-primary" id="roomCreate">创建共享房间</button></div>' +
+        '<div class="room-sep">或加入别人的房间</div>' +
+        '<div class="room-link-row"><input type="text" id="roomJoinInput" maxlength="6" placeholder="输入 6 位房间号" style="font-size:14px;letter-spacing:.18em;text-transform:uppercase;"><button id="roomJoin">加入</button></div>' +
+        '<div class="room-hint">房间号是唯一凭证，请只分享给需要的人。未加入房间时，数据只保存在本机。</div>';
+      body.querySelector('#roomCreate').onclick = function(){
+        var btn = body.querySelector('#roomCreate');
+        btn.disabled = true; btn.textContent = '创建中…';
+        createRoom().then(function(){
+          toast('房间已创建，把房间号或链接发给同事即可');
+        }).catch(function(e){
+          btn.disabled = false; btn.textContent = '创建共享房间';
+          toast(e && e.message === 'cloud-unavailable' ? '共享服务加载失败，请检查网络后重试'
+                                                        : '创建失败，请检查网络后重试');
+        });
+      };
+      var doJoin = function(){
+        var code = (body.querySelector('#roomJoinInput').value || '').trim();
+        var btn = body.querySelector('#roomJoin');
+        btn.disabled = true; btn.textContent = '加入中…';
+        joinRoom(code).then(function(){
+          toast('已加入房间，开始实时同步');
+        }).catch(function(e){
+          btn.disabled = false; btn.textContent = '加入';
+          var msg = '加入失败，请检查网络后重试';
+          if(e && e.message === 'room-not-found') msg = '房间不存在，请核对房间号';
+          else if(e && e.message === 'bad-code') msg = '请输入 6 位房间号';
+          else if(e && e.message === 'cloud-unavailable') msg = '共享服务加载失败，请检查网络后重试';
+          toast(msg);
+        });
+      };
+      body.querySelector('#roomJoin').onclick = doJoin;
+      body.querySelector('#roomJoinInput').addEventListener('keydown', function(e){
+        if(e.key === 'Enter'){ e.preventDefault(); doJoin(); }
+      });
+    }else{
+      var code = sync.room.code;
+      var link = SHARE_ORIGIN + '/?room=' + code;
+      var nPeople = 0; lists.forEach(function(l){ nPeople += l.people.length; });
+      body.innerHTML =
+        '<div class="room-hint" style="margin-top:0">把房间号或链接发给同事，对方即可实时查看 / 一起登记：</div>' +
+        '<div class="room-code-big">' + esc(code) + '</div>' +
+        '<div class="room-link-row"><input type="text" id="roomLink" readonly value="' + esc(link) + '"><button id="roomCopyLink">复制链接</button></div>' +
+        '<div class="room-link-row"><button id="roomCopyCode" style="flex:1">复制房间号</button></div>' +
+        '<div class="room-status ' + roomStateClass() + '"><i class="dot"></i><span>' + esc(roomStateText()) + '</span></div>' +
+        '<div style="margin-top:10px">' +
+          '<div class="room-kv"><span>名单</span><b>' + lists.length + ' 个 · ' + nPeople + ' 人</b></div>' +
+          '<div class="room-kv"><span>当前名单</span><b>' + esc((currentList() || {}).name || '-') + '</b></div>' +
+        '</div>' +
+        '<div class="room-btns"><button id="roomRefresh">立即同步</button><button id="roomLeave">退出房间</button></div>' +
+        '<div class="room-btns"><button id="roomDelete" style="flex:1;color:var(--danger)">删除云端房间</button></div>' +
+        '<div class="room-hint">退出房间只断开同步，本机数据保留；删除房间会清空云端数据，所有人都会退出。</div>';
+      body.querySelector('#roomCopyLink').onclick = function(){ copyText(link, '链接已复制，发给同事即可'); };
+      body.querySelector('#roomCopyCode').onclick = function(){ copyText(code, '房间号已复制：' + code); };
+      body.querySelector('#roomRefresh').onclick = function(){ pullRoom(); pushRoom(); toast('已触发同步'); };
+      body.querySelector('#roomLeave').onclick = function(){ leaveRoom(false); };
+      body.querySelector('#roomDelete').onclick = function(){ deleteRoom(); };
+    }
+  }
+
+  /* ---- 启动：链接参数 / 上次房间自动加入 ---- */
+  function roomAutoStart(){
+    var param = '';
+    try{
+      var m = (location.search || '').match(/[?&]room=([A-Za-z0-9]{6})/);
+      if(m) param = m[1].toUpperCase();
+    }catch(e){}
+    var saved = '';
+    try{ saved = (localStorage.getItem(ROOM_KEY) || '').toUpperCase(); }catch(e){}
+    if(param){
+      var doJoin = function(){
+        joinRoom(param).then(function(){
+          toast('已加入共享房间 ' + param + '，登记进度实时同步');
+        }).catch(function(e){
+          toast(e && e.message === 'room-not-found' ? '房间 ' + param + ' 不存在或已删除'
+                                                    : '加入房间失败，请检查网络后重试');
+        });
+      };
+      if(saved === param){ doJoin(); return; }
+      var hasLocal = state.people.length > 0 || lists.length > 1;
+      if(hasLocal){
+        confirmDlg('加入共享房间',
+          '加入房间 <b>' + esc(param) + '</b> 后，本机名单将被房间数据替换（可先到「设置」导出备份）。是否继续？', '加入')
+          .then(function(ok){ if(ok) doJoin(); });
+      }else{
+        doJoin();
+      }
+      return;
+    }
+    if(saved){
+      joinRoom(saved).catch(function(){
+        try{ localStorage.removeItem(ROOM_KEY); }catch(e){}
+        toast('上次的共享房间已不存在，已恢复本机数据');
+      });
+    }
+  }
+
   /* ========== 初始化 ========== */
   var restored = load();
   applyTheme();
@@ -2105,6 +2669,10 @@
   }else if(STORE_OK){
     setSaveTip('', '自动保存已开启');
   }
+
+  /* 实时共享：状态chip + 自动加入上次/链接房间 */
+  updateRoomChip();
+  setTimeout(roomAutoStart, 400);
 
   /* 备份提醒：7 天未备份且名单非空 */
   if(state.people.length){
