@@ -235,7 +235,7 @@
   }
   .page-head h2{margin:0;font-size:16.5px;}
   .page-head .sub{font-size:12.5px;color:var(--muted);}
-  .page-body{flex:1;display:flex;gap:14px;padding:14px 16px;min-height:0;}
+  .page-body{flex:1;display:flex;gap:14px;padding:14px 16px;min-height:0;overflow-y:auto;}
   .paste-main{flex:1;display:flex;flex-direction:column;gap:12px;min-width:0;}
   #pasteBox{
     flex:1.15;min-height:150px;resize:none;overflow-y:auto;
@@ -467,9 +467,14 @@
     .chip .name{font-size:15.5px;}
   }
   @media (max-width:720px){
-    /* 窄屏：侧边操作栏挪到页面最底部，主按钮压在最下面 */
-    .page-body{flex-direction:column;padding:12px;gap:10px;}
-    .paste-side{width:auto;padding:12px 14px;gap:8px;}
+    /* 窄屏：侧边操作栏挪到页面最底部，主按钮压在最下面；整页可滚动 + 操作栏吸底常驻 */
+    .page-body{flex-direction:column;padding:12px;gap:10px;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+    .paste-main{flex:1 1 auto;}
+    .paste-side{
+      position:sticky;bottom:0;z-index:6;width:auto;padding:12px 14px;gap:8px;
+      border-radius:14px 14px 0 0;box-shadow:0 -10px 24px rgba(15,23,42,.12);
+      padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));
+    }
     .paste-side .side-info{display:none;}
     .paste-side .side-actions{margin-top:0;padding-top:0;flex-direction:row;flex-wrap:wrap;}
     .paste-side .side-actions button{flex:1;min-width:44%;padding:10px;font-size:14px;}
@@ -511,8 +516,6 @@
   .room-btns{display:flex;gap:8px;margin-top:14px;}
   .room-btns button{flex:1;}
 </style>
-```
-是的，把 `.room-*` 样式插到 `</style>` 前（原 `</style>` 已被替换包含）。等等——我的 new_string 以 `</style>` 结尾，old_string 应该就是 `</style>`。但我上面写的 old_string 是 `\n</style>`？让我确认：old_string = "</style>"，new_string = 样式 + "</style>"。但 `</style>` 在文件中只出现一次（line 480）？grep 确认一下。文件里可能只有一处。直接用 `</style>` 作为锚点。
 </head>
 <body>
 <div class="app">
