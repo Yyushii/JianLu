@@ -354,7 +354,6 @@
     background:var(--primary);color:#fff;font-size:9.5px;font-weight:700;font-style:normal;
     line-height:15px;text-align:center;
   }
-  .dock-btn .badge.ok{background:var(--ok);}
   .dock-btn .badge.show{display:inline-block;}
 
   /* ---------- 弹出菜单 ---------- */
@@ -621,7 +620,7 @@
   <div class="dock-group">
     <button class="dock-btn" data-menu="copy">
       <svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg>
-      <span class="lbl">复制<i class="badge ok" id="badgeCopy"></i></span><span class="caret">▲</span>
+      <span class="lbl">复制</span><span class="caret">▲</span>
     </button>
     <button class="dock-btn" data-menu="share">
       <svg viewBox="0 0 24 24"><path d="M12 16V4M8 8l4-4 4 4"/><path d="M4 14v4a2 2 0 002 2h12a2 2 0 002-2v-4"/></svg>
@@ -1571,8 +1570,6 @@
     el.classList.toggle('show', n > 0);
   }
   function updateBadges(){
-    var doneN = state.people.filter(function(p){ return p.done; }).length;
-    setBadge($('badgeCopy'), doneN);      /* 复制菜单里有多少人 */
     setBadge($('badgeImport'), parsed.length); /* 识别待添加数 */
   }
   function makeChip(p, i, kw){
