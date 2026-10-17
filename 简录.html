@@ -278,33 +278,36 @@
     position:relative;overflow:hidden;
     display:inline-flex;align-items:center;gap:9px;border:1px solid var(--chip-border);
     background:var(--chip-bg);
-    border-radius:12px;padding:9px 10px 9px 12px;cursor:pointer;transition:var(--t-ui);user-select:none;
+    border-radius:12px;padding:9px 10px 9px 12px;cursor:pointer;user-select:none;
+    transition:transform 160ms var(--ease-out),background-color 200ms var(--ease-out),border-color 200ms var(--ease-out),color 200ms var(--ease-out),box-shadow 200ms var(--ease-out);
     box-shadow:0 1px 3px rgba(24,39,75,.06);
   }
   /* 左缘状态色条：未登记=蓝，已登记=绿，扫一眼定位 */
   .chip::before{
     content:'';position:absolute;left:0;top:0;bottom:0;width:4px;
-    background:var(--primary);transition:background-color 160ms var(--ease-out);
+    background:var(--primary);transition:background-color 200ms var(--ease-out);
   }
   .chip.done::before{background:var(--ok);}
   .chip .idx{font-size:11.5px;color:var(--faint);font-weight:400;}
-  .chip .name{font-size:16.5px;font-weight:700;color:var(--text);word-break:break-all;}
+  .chip .name{font-size:16.5px;font-weight:700;color:var(--text);word-break:break-all;
+    text-decoration:line-through;text-decoration-thickness:1.5px;text-decoration-color:transparent;
+    transition:color 200ms var(--ease-out),text-decoration-color 200ms var(--ease-out);}
   /* 左侧圆圈：点击切换登记状态 */
   .chip .cb{
     width:22px;height:22px;border-radius:50%;flex:none;position:relative;
     border:2px solid var(--cb-border);background:var(--cb-bg);
-    transition:background-color 150ms var(--ease-out),border-color 150ms var(--ease-out);
+    transition:background-color 180ms var(--ease-out),border-color 180ms var(--ease-out),transform 180ms var(--ease-out);
   }
   .chip .cb::after{
     content:'';position:absolute;left:50%;top:47%;width:10px;height:5.5px;
     border-left:2.5px solid #fff;border-bottom:2.5px solid #fff;
-    transform:translate(-50%,-50%) rotate(-45deg);opacity:0;
-    transition:opacity 150ms var(--ease-out),transform 150ms var(--ease-out);
+    transform:translate(-50%,-50%) rotate(-45deg) scale(.5);opacity:0;
+    transition:opacity 140ms var(--ease-out),transform 180ms var(--ease-out);
   }
   .chip.done{background:var(--chip-done-bg);border-color:var(--chip-done-border);box-shadow:none;}
-  .chip.done .cb{background:var(--ok);border-color:var(--ok);}
-  .chip.done .cb::after{opacity:1;}
-  .chip.done .name{color:var(--del-fg);text-decoration:line-through;text-decoration-thickness:1.5px;font-weight:600;}
+  .chip.done .cb{background:var(--ok);border-color:var(--ok);transform:scale(1.05);}
+  .chip.done .cb::after{opacity:1;transform:translate(-50%,-50%) rotate(-45deg) scale(1);}
+  .chip.done .name{color:var(--del-fg);text-decoration-color:var(--del-fg);}
   .chip mark{background:var(--mark-bg);color:inherit;border-radius:3px;padding:0 1px;}
   .chip .del{
     border:none;background:var(--del-bg);color:var(--del-fg);border-radius:7px;width:24px;height:24px;
@@ -1700,9 +1703,14 @@
     var p = state.people.filter(function(x){ return x.id === chip.dataset.id; })[0];
     if(!p) return;
     var toLabel = p.done ? state.undoneLabel : state.doneLabel;
+    var wantDone = !p.done;   /* 弹窗打开时的目标状态，确认后按此值落库 */
     function doToggle(){
+      /* 重新按 id 取人：共享房间每 2 秒拉取会用新对象替换 state.people，
+         弹窗期间捕获的 p 可能已失效，直接改它会导致"确认了却没变成已登记" */
+      var cur = state.people.filter(function(x){ return x.id === p.id; })[0];
+      if(!cur){ toast('该人员已不在当前名单中'); return; }
       pushUndo();
-      p.done = !p.done;
+      cur.done = wantDone;
       save(); render();
       if(rollMode) highlightNext();
     }
@@ -2147,7 +2155,7 @@
     pulling: false, pullTimer: null,
     lastPushed: null,       /* 上次成功推送的快照 */
     lastRemoteSig: null,    /* 上次拉取到的远端签名（无变化则跳过） */
-    lastOkAt: 0, lastErr: ''
+    lastOkAt: 0, lastErr: '', pullFails: 0
   };
   var sharePanel = null, sharePanelSig = '';
 
@@ -2304,10 +2312,13 @@
       sync.pulling = false;
       var lr = res[0], pr = res[1];
       if(lr.error || pr.error){
-        sync.lastErr = 'pull'; updateRoomChip();
+        /* 单次网络抖动不闪红：连续 2 次失败才标记异常，连上后保持绿色 */
+        sync.pullFails = (sync.pullFails || 0) + 1;
+        if(sync.pullFails >= 2){ sync.lastErr = 'pull'; updateRoomChip(); }
         if(sync.joining) joinFailed();
         return;
       }
+      sync.pullFails = 0;
       var joining = sync.joining;
       sync.joining = false;
       var lrows = lr.data || [], prows = pr.data || [];
@@ -2320,21 +2331,22 @@
               toast('共享房间已被删除，已退出房间（本机数据保留）');
             }else if(!r.error){
               adoptRemote(lrows, prows, joining);
-              sync.lastErr = '';
-              updateRoomChip();
+              sync.lastErr = ''; sync.lastOkAt = Date.now(); updateRoomChip();
             }else if(joining){
               joinFailed();
             }
           });
       }
       var sig = canonRemote(lrows, prows);
-      if(sig === sync.lastRemoteSig){ sync.lastErr = ''; updateRoomChip(); return; }
+      if(sig === sync.lastRemoteSig){ sync.lastErr = ''; sync.lastOkAt = Date.now(); updateRoomChip(); return; }
       sync.lastRemoteSig = sig;
       adoptRemote(lrows, prows, joining);
-      sync.lastErr = '';
+      sync.lastErr = ''; sync.lastOkAt = Date.now();
       updateRoomChip();
     }).catch(function(){
-      sync.pulling = false; sync.lastErr = 'pull'; updateRoomChip();
+      sync.pulling = false;
+      sync.pullFails = (sync.pullFails || 0) + 1;
+      if(sync.pullFails >= 2){ sync.lastErr = 'pull'; updateRoomChip(); }
       if(sync.joining) joinFailed();
     });
   }
@@ -2510,17 +2522,16 @@
   /* ---- 状态显示 ---- */
   function roomStateClass(){
     if(!sync.room) return 'off';
-    if(sync.pushing || sync.pulling) return 'syncing';
     if(sync.lastErr) return 'fail';
-    return 'ok';
+    /* 连上之后保持绿色：后台推送/2 秒轮询不再闪蓝（此前每次同步都会闪一下） */
+    if(sync.lastOkAt) return 'ok';
+    return 'syncing';
   }
   function roomStateText(){
     if(!sync.room) return '未共享';
-    if(sync.pushing) return '上传中…';
-    if(sync.pulling) return '同步中…';
     if(sync.lastErr) return '同步失败';
     if(sync.lastOkAt) return '已同步 ' + stamp(sync.lastOkAt);
-    return '已连接';
+    return '连接中…';
   }
   function updateRoomChip(){
     var el = $('roomChip');
