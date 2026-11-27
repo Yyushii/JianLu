@@ -36,6 +36,9 @@
     --chip-done-bg:#f4f6f9;
     --chip-done-border:#e4e8ee;
     --chip-done-border-strong:#c9d2de;
+    --chip-leave-bg:#edf0f4;
+    --chip-leave-border:#d9dee6;
+    --chip-leave-fg:#8b94a3;
     --cb-bg:#ffffff;
     --cb-border:#c3ccd9;
     --del-bg:#f1f3f7;
@@ -76,6 +79,9 @@
     --chip-done-bg:#161c29;
     --chip-done-border:#242d3d;
     --chip-done-border-strong:#34435e;
+    --chip-leave-bg:#151a24;
+    --chip-leave-border:#242b38;
+    --chip-leave-fg:#69758a;
     --cb-bg:#0f1420;
     --cb-border:#3a4a63;
     --del-bg:#232c3d;
@@ -308,6 +314,14 @@
   .chip.done .cb{background:var(--ok);border-color:var(--ok);transform:scale(1.05);}
   .chip.done .cb::after{opacity:1;transform:translate(-50%,-50%) rotate(-45deg) scale(1);}
   .chip.done .name{color:var(--del-fg);text-decoration-color:var(--del-fg);}
+  /* 请假：整体灰化，与登记状态正交（已登记/未登记的标记仍保留，但视觉让位给请假） */
+  .chip.leave{background:var(--chip-leave-bg);border-color:var(--chip-leave-border);box-shadow:none;}
+  .chip.leave::before{background:var(--chip-leave-fg);}
+  .chip.leave .cb{background:var(--chip-leave-fg);border-color:var(--chip-leave-fg);transform:scale(1.05);}
+  .chip.leave .cb::after{opacity:0;}
+  .chip.leave .name{color:var(--chip-leave-fg);text-decoration-color:transparent;}
+  .chip.leave .idx{color:var(--chip-leave-fg);}
+  .chip.leave .lv{background:var(--chip-leave-fg);color:#fff;border-color:var(--chip-leave-fg);}
   .chip mark{background:var(--mark-bg);color:inherit;border-radius:3px;padding:0 1px;}
   .chip .del{
     border:none;background:var(--del-bg);color:var(--del-fg);border-radius:7px;width:24px;height:24px;
@@ -315,6 +329,14 @@
     padding:0;flex:none;
     transition:background-color 140ms var(--ease-out),color 140ms var(--ease-out);
   }
+  /* 请假按钮：默认描边"(假)"，请假后实心，和登记圆圈互不干扰 */
+  .chip .lv{
+    border:1px solid var(--line-strong);background:transparent;color:var(--muted);border-radius:7px;
+    width:24px;height:24px;font-size:12px;font-weight:700;line-height:1;cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;padding:0;flex:none;
+    transition:background-color 140ms var(--ease-out),border-color 140ms var(--ease-out),color 140ms var(--ease-out);
+  }
+  .chip .lv:hover{border-color:var(--muted);color:var(--text);}
   .chip.next{border-color:var(--primary);box-shadow:0 0 0 3px rgba(37,99,235,.20);}
   .switch{
     display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);
@@ -697,7 +719,7 @@
       name: name.slice(0, 20),
       people: (Array.isArray(d.people) ? d.people : []).map(function(p, i){
         return { id: p.id || ('p' + i + '_' + Math.random().toString(36).slice(2,7)),
-                 name: String(p.name || ''), done: !!p.done };
+                 name: String(p.name || ''), done: !!p.done, leave: !!p.leave };
       }).filter(function(p){ return p.name; }),
       doneLabel: d.doneLabel || DEFAULTS.doneLabel,
       undoneLabel: d.undoneLabel || DEFAULTS.undoneLabel,
@@ -747,7 +769,7 @@
   /* ---------- 撤销栈 ---------- */
   function pushUndo(){
     undoStack.push({
-      people: state.people.map(function(p){ return { id:p.id, name:p.name, done:p.done }; }),
+      people: state.people.map(function(p){ return { id:p.id, name:p.name, done:p.done, leave:!!p.leave }; }),
       doneLabel: state.doneLabel,
       undoneLabel: state.undoneLabel
     });
@@ -839,7 +861,7 @@
     if(Array.isArray(d.people)){
       state.people = d.people.map(function(p,i){
         return { id:p.id || ('p'+i+'_'+Math.random().toString(36).slice(2,7)),
-                 name:String(p.name||''), done:!!p.done };
+                 name:String(p.name||''), done:!!p.done, leave:!!p.leave };
       }).filter(function(p){ return p.name; });
     }
     state.doneLabel = d.doneLabel || DEFAULTS.doneLabel;
@@ -901,7 +923,7 @@
     return restored;
   }
   function encodeData(){
-    var json = JSON.stringify({ p:state.people.map(function(x){ return [x.name, x.done?1:0]; }),
+    var json = JSON.stringify({ p:state.people.map(function(x){ return [x.name, x.done?1:0, x.leave?1:0]; }),
                                 d:state.doneLabel, u:state.undoneLabel });
     return btoa(unescape(encodeURIComponent(json)));
   }
@@ -909,7 +931,7 @@
     var d = JSON.parse(decodeURIComponent(escape(atob(b64))));
     return {
       people: (d.p||[]).map(function(a,i){
-        return { id:'s'+i+'_'+Math.random().toString(36).slice(2,7), name:String(a[0]), done:a[1]===1 };
+        return { id:'s'+i+'_'+Math.random().toString(36).slice(2,7), name:String(a[0]), done:a[1]===1, leave:a[2]===1 };
       }),
       doneLabel: d.d || DEFAULTS.doneLabel,
       undoneLabel: d.u || DEFAULTS.undoneLabel
@@ -1532,7 +1554,7 @@
       if(!allowDup && (hasName(n) || seen[n])){ skipped++; return; }
       seen[n] = 1;
       var id = 'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-      state.people.push({ id:id, name:n, done:false });
+      state.people.push({ id:id, name:n, done:false, leave:false });
       addedIds.push(id);
       added++;
     });
@@ -1598,9 +1620,9 @@
   }
   function makeChip(p, i, kw){
     var chip = document.createElement('div');
-    chip.className = 'chip' + (p.done ? ' done' : '');
+    chip.className = 'chip' + (p.done ? ' done' : '') + (p.leave ? ' leave' : '');
     chip.dataset.id = p.id;
-    chip.title = p.done ? ('点击改为「' + state.undoneLabel + '」') : ('点击改为「' + state.doneLabel + '」');
+    chip.title = p.leave ? '点击「假」取消请假' : (p.done ? ('点击改为「' + state.undoneLabel + '」') : ('点击改为「' + state.doneLabel + '」'));
 
     var cb = document.createElement('span');
     cb.className = 'cb';
@@ -1614,6 +1636,11 @@
     nm.className = 'name';
     highlight(nm, p.name, kw);
     chip.appendChild(nm);
+
+    var lv = document.createElement('button');
+    lv.className = 'lv'; lv.type = 'button'; lv.textContent = p.leave ? '销' : '假';
+    lv.title = p.leave ? '取消请假' : '标记为请假'; lv.dataset.leave = p.id;
+    chip.appendChild(lv);
 
     var del = document.createElement('button');
     del.className = 'del'; del.type = 'button'; del.textContent = '×';
@@ -1675,8 +1702,10 @@
         chipMap[p.id] = el;
       }else{
         /* 就地更新：类名 / 序号 / 姓名高亮 / 提示 —— 元素不变，过渡照常播放 */
-        el.className = 'chip' + (p.done ? ' done' : '');
-        el.title = p.done ? ('点击改为「' + state.undoneLabel + '」') : ('点击改为「' + state.doneLabel + '」');
+        el.className = 'chip' + (p.done ? ' done' : '') + (p.leave ? ' leave' : '');
+        el.title = p.leave ? '点击「假」取消请假' : (p.done ? ('点击改为「' + state.undoneLabel + '」') : ('点击改为「' + state.doneLabel + '」'));
+        var lvEl = el.querySelector('.lv');
+        if(lvEl){ lvEl.textContent = p.leave ? '销' : '假'; lvEl.title = p.leave ? '取消请假' : '标记为请假'; }
         var idxEl = el.querySelector('.idx');
         if(idxEl) idxEl.textContent = (i+1) + '.';
         var nmEl = el.querySelector('.name');
@@ -1720,10 +1749,28 @@
         });
       return;
     }
+    /* 请假按钮：与登记状态正交，切换后按 id 重取，避免共享拉取竞态 */
+    var lvBtn = e.target.closest('[data-leave]');
+    if(lvBtn){
+      e.stopPropagation();
+      var lid = lvBtn.dataset.leave;
+      var lp = state.people.filter(function(x){ return x.id === lid; })[0];
+      if(!lp) return;
+      var wantLeave = !lp.leave;
+      pushUndo();
+      var cur = state.people.filter(function(x){ return x.id === lid; })[0];
+      if(!cur){ undoStack.pop(); return; }
+      cur.leave = wantLeave;
+      save(); render();
+      logRoom('leave', (wantLeave ? '标记「' : '取消「') + lp.name + '」' + (wantLeave ? '请假' : '的请假'));
+      toast(wantLeave ? '已标记「' + lp.name + '」请假' : '已取消「' + lp.name + '」请假', { label:'撤销', fn:undo });
+      return;
+    }
     var chip = e.target.closest('.chip');
     if(!chip) return;
     var p = state.people.filter(function(x){ return x.id === chip.dataset.id; })[0];
     if(!p) return;
+    if(p.leave){ toast('该同学已请假，如需登记请先点「假」取消请假'); return; }
     var toLabel = p.done ? state.undoneLabel : state.doneLabel;
     var wantDone = !p.done;   /* 弹窗打开时的目标状态，确认后按此值落库 */
     function doToggle(){
@@ -1848,13 +1895,37 @@
     logRoom('invert', '反转所有登记状态（' + state.people.length + ' 人）');
     toast('已反转所有登记状态', { label:'撤销', fn:undo });
   }
+  /* 除请假同学外，全部标记为未登记（请假者保持原状） */
+  function markUndoneExceptLeave(){
+    if(!state.people.length){ toast('名单为空'); return; }
+    var targets = state.people.filter(function(p){ return !p.leave; });
+    if(!targets.length){ toast('所有人都在请假中'); return; }
+    pushUndo();
+    /* 按 id 写回，规避拉取竞态 */
+    var ids = targets.map(function(p){ return p.id; });
+    state.people.forEach(function(p){ if(ids.indexOf(p.id) >= 0) p.done = false; });
+    save(); render();
+    logRoom('markall', '除请假外全部标记为「' + state.undoneLabel + '」（' + ids.length + ' 人）');
+    toast('已将 ' + ids.length + ' 人标记为' + state.undoneLabel + '（请假者不变）', { label:'撤销', fn:undo });
+  }
+  /* 全部标记为未请假（清空所有请假标记，登记状态不变） */
+  function markAllNotLeave(){
+    if(!state.people.length){ toast('名单为空'); return; }
+    var n = state.people.filter(function(p){ return p.leave; }).length;
+    if(!n){ toast('当前没有请假的同学'); return; }
+    pushUndo();
+    state.people.forEach(function(p){ p.leave = false; });
+    save(); render();
+    logRoom('cleave', '全部取消请假（' + n + ' 人）');
+    toast('已取消全部 ' + n + ' 人的请假', { label:'撤销', fn:undo });
+  }
   async function addOne(){
     var name = await promptDlg('添加单个人员', '姓名', '例如：张三');
     if(!name) return;
     if(!$('allowDup').checked && hasName(name)){ toast('「' + name + '」已存在'); return; }
     pushUndo();
     var id = 'o'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-    state.people.push({ id:id, name:name, done:false });
+    state.people.push({ id:id, name:name, done:false, leave:false });
     save(); render({ newIds:[id] });
     logRoom('addone', '添加「' + name + '」');
     toast('已添加「' + name + '」');
@@ -1917,7 +1988,9 @@
     image:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4.5 18l5-5 3.5 3.5 3-3L20 18"/>',
     text:'<path d="M5 5h14M5 10h14M5 15h9"/>',
     table:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M10 10v10"/>',
-    cloud:'<path d="M6.5 17.5h10a4 4 0 00.5-7.96A6 6 0 006.3 9.7a4.75 4.75 0 00.2 7.8z"/>'
+    cloud:'<path d="M6.5 17.5h10a4 4 0 00.5-7.96A6 6 0 006.3 9.7a4.75 4.75 0 00.2 7.8z"/>',
+    leave:'<path d="M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 011 1v13a2 2 0 01-2 2H6a2 2 0 01-2-2V6a1 1 0 011-1z"/><path d="M9 14l2 2 4-4"/>',
+    noleave:'<path d="M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 011 1v13a2 2 0 01-2 2H6a2 2 0 01-2-2V6a1 1 0 011-1z"/><path d="M9.5 14.5l5 5M14.5 14.5l-5 5"/>'
   };
   function menus(){
     return {
@@ -1937,7 +2010,10 @@
       mark: [
         { i:'checkcircle', t:'全部标记为「' + state.doneLabel + '」', f:function(){ markAll(true); } },
         { i:'crosscircle', t:'全部标记为「' + state.undoneLabel + '」', f:function(){ markAll(false); } },
-        { i:'swap',  t:'反转登记状态', f:invertMark }
+        { i:'swap',  t:'反转登记状态', f:invertMark },
+        { sep:true },
+        { i:'leave', t:'除请假同学外，全部标记为未登记', f:markUndoneExceptLeave },
+        { i:'noleave', t:'全部标记为未请假', f:markAllNotLeave }
       ],
       copy: [
         { i:'copy', t:'复制' + state.doneLabel + '名单', f:function(){ var a = namesOf('done'); copyText(a.join('\n'), '已复制' + state.doneLabel + '名单（' + a.length + ' 人）'); } },
@@ -2024,6 +2100,10 @@
               : state.filter === 'undone' ? (state.undoneLabel + '人员') : '全部人员';
     if(state.search.trim()) scope += '（搜索：' + esc(state.search.trim()) + '）';
     var chips = items.map(function(p){
+      if(p.leave){
+        return '<span style="display:inline-block;padding:7px 13px;border-radius:10px;background:#edf0f4;border:1px solid #d9dee6;' +
+          'color:#98a1af;font-size:15px;font-weight:600;margin:0 10px 10px 0;">' + esc(p.name) + '（假）</span>';
+      }
       return p.done
         ? '<span style="display:inline-block;padding:7px 13px;border-radius:10px;background:#f3f5f8;border:1px solid #e4e8ee;' +
           'color:#9aa3af;text-decoration:line-through;font-size:15px;font-weight:600;margin:0 10px 10px 0;">' + esc(p.name) + '</span>'
@@ -2049,7 +2129,7 @@
       + '<div style="height:8px;border-radius:99px;background:#eef1f6;overflow:hidden;margin-bottom:18px;">'
       +   '<div style="height:8px;width:' + (total ? Math.round(doneN/total*100) : 0) + '%;background:#16a34a;"></div></div>'
       + '<div>' + (chips || '<span style="color:#9aa4b2;font-size:14px;">暂无人员</span>') + '</div>'
-      + '<div style="margin-top:16px;font-size:12px;color:#9aa4b2;">灰色删除线 = ' + esc(state.doneLabel) + '</div>'
+      + '<div style="margin-top:16px;font-size:12px;color:#9aa4b2;">灰色删除线 = ' + esc(state.doneLabel) + '　·　（假）= 请假</div>'
       + '</div>';
   }
   function measureHeight(html, width){
@@ -2096,8 +2176,10 @@
     var doneN = state.people.filter(function(p){ return p.done; }).length;
     var summary = '简录：共 ' + state.people.length + ' 人，' + state.doneLabel + ' ' + doneN
                 + ' 人，' + state.undoneLabel + ' ' + (state.people.length - doneN) + ' 人';
+    var leaveN = state.people.filter(function(p){ return p.leave; }).length;
+    if(leaveN) summary += '，请假 ' + leaveN + ' 人';
     var full = '简录\n' + summary + '\n\n'
-             + state.people.map(function(p){ return (p.done ? '☑ ' : '☐ ') + p.name; }).join('\n');
+             + state.people.map(function(p){ return p.leave ? ('△ ' + p.name + '（请假）') : ((p.done ? '☑ ' : '☐ ') + p.name); }).join('\n');
     var url = shareUrl();
     if(window.Android && window.Android.shareText){ window.Android.shareText(full + '\n' + url); return; }
     if(navigator.share){
@@ -2145,7 +2227,7 @@
   function csvText(){
     var rows = [['序号', '姓名', '状态']];
     state.people.forEach(function(p, i){
-      rows.push([i + 1, p.name, p.done ? state.doneLabel : state.undoneLabel]);
+      rows.push([i + 1, p.name, p.leave ? '请假' : (p.done ? state.doneLabel : state.undoneLabel)]);
     });
     return '\ufeff' + rows.map(function(r){
       return r.map(function(c){
@@ -2269,6 +2351,8 @@
     mark:    ['标记状态', 'var(--ok)'],
     markall: ['批量标记', 'var(--ok)'],
     invert:  ['反转状态', 'var(--ok)'],
+    leave:   ['请假标记', 'var(--muted)'],
+    cleave:  ['取消请假', 'var(--muted)'],
     clear:   ['清空名单', 'var(--danger)'],
     newlist: ['新建名单', 'var(--primary)'],
     rename:  ['重命名名单', 'var(--primary)'],
@@ -2381,7 +2465,7 @@
         return {
           id: l.id, name: l.name, doneLabel: l.doneLabel, undoneLabel: l.undoneLabel,
           people: l.people.map(function(p, i){
-            return { id: p.id, name: p.name, done: !!p.done, pos: i };
+            return { id: p.id, name: p.name, done: !!p.done, leave: !!p.leave, pos: i };
           })
         };
       })
@@ -2404,7 +2488,7 @@
     Object.keys(cp).forEach(function(k){
       var c = cp[k], p = pp[k];
       if(!p) d.newPeople.push(c);
-      else if(c.p.name !== p.p.name || c.p.done !== p.p.done || c.p.pos !== p.p.pos) d.editPeople.push(c);
+      else if(c.p.name !== p.p.name || c.p.done !== p.p.done || !!c.p.leave !== !!p.p.leave || c.p.pos !== p.p.pos) d.editPeople.push(c);
     });
     Object.keys(pp).forEach(function(k){ if(!cp[k]) d.delPeople.push(pp[k]); });
     return d;
@@ -2441,7 +2525,7 @@
     if(listRows.length) ops.push(sync.cloud.database.from('rollcall_lists').upsert(listRows));
     var peopleRows = d.newPeople.concat(d.editPeople).map(function(x){
       return { room_code:code, list_id:x.list, person_id:x.p.id, name:x.p.name,
-               done:x.p.done, pos:x.p.pos, updated_at:new Date().toISOString() };
+               done:x.p.done, leave:!!x.p.leave, pos:x.p.pos, updated_at:new Date().toISOString() };
     });
     if(peopleRows.length) ops.push(sync.cloud.database.from('rollcall_people').upsert(peopleRows));
     if(!ops.length){ sync.lastPushed = cur; updateRoomChip(); return Promise.resolve(); }
@@ -2557,14 +2641,14 @@
         .sort(function(a,b){ return (a.pos - b.pos) || (a.person_id < b.person_id ? -1 : 1); })
         .map(function(r){
           var lp = pendPerson[lr.list_id + '|' + r.person_id];
-          return lp ? { id: lp.id, name: lp.name, done: lp.done }
-                    : { id: r.person_id, name: r.name, done: !!r.done };
+          return lp ? { id: lp.id, name: lp.name, done: lp.done, leave: !!lp.leave }
+                    : { id: r.person_id, name: r.name, done: !!r.done, leave: !!r.leave };
         });
       if(loc){
         loc.people.forEach(function(lp){
           var k = lr.list_id + '|' + lp.id;
           if(pendPerson[k] && !people.some(function(x){ return x.id === lp.id; }))
-            people.push({ id: lp.id, name: lp.name, done: lp.done });
+            people.push({ id: lp.id, name: lp.name, done: lp.done, leave: !!lp.leave });
         });
       }
       var meta = pendList[lr.list_id] || lr;
@@ -2600,7 +2684,7 @@
       return {
         id:l.id, name:l.name, doneLabel:l.doneLabel, undoneLabel:l.undoneLabel,
         people: l.people.filter(function(p){ return !pendPerson[l.id + '|' + p.id]; })
-                        .map(function(p, i){ return { id:p.id, name:p.name, done:p.done, pos:i }; })
+                        .map(function(p, i){ return { id:p.id, name:p.name, done:p.done, leave:!!p.leave, pos:i }; })
       };
     }).filter(function(l){ return !pendList[l.id]; });
     sync.lastPushed = eq;
