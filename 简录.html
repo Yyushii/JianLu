@@ -1752,7 +1752,7 @@
         });
       return;
     }
-    /* 请假按钮：与登记状态正交，切换后按 id 重取，避免共享拉取竞态 */
+    /* 请假按钮：与登记状态正交；先确认再切换，确认后按 id 重取，避免共享拉取竞态 */
     var lvBtn = e.target.closest('[data-leave]');
     if(lvBtn){
       e.stopPropagation();
@@ -1760,13 +1760,21 @@
       var lp = state.people.filter(function(x){ return x.id === lid; })[0];
       if(!lp) return;
       var wantLeave = !lp.leave;
-      pushUndo();
-      var cur = state.people.filter(function(x){ return x.id === lid; })[0];
-      if(!cur){ undoStack.pop(); return; }
-      cur.leave = wantLeave;
-      save(); render();
-      logRoom('leave', (wantLeave ? '标记「' : '取消「') + lp.name + '」' + (wantLeave ? '请假' : '的请假'));
-      toast(wantLeave ? '已标记「' + lp.name + '」请假' : '已取消「' + lp.name + '」请假', { label:'撤销', fn:undo });
+      confirmDlg(wantLeave ? '请假确认' : '取消请假确认',
+        wantLeave ? '将「<b>' + esc(lp.name) + '</b>」标记为<b>请假</b>？'
+                  : '取消「<b>' + esc(lp.name) + '</b>」的<b>请假</b>？',
+        wantLeave ? '标记请假' : '取消请假')
+        .then(function(ok){
+          if(!ok) return;
+          /* 弹窗期间共享房间可能已替换对象，按 id 重取再写 */
+          var cur = state.people.filter(function(x){ return x.id === lid; })[0];
+          if(!cur){ toast('该人员已不在当前名单中'); return; }
+          pushUndo();
+          cur.leave = wantLeave;
+          save(); render();
+          logRoom('leave', (wantLeave ? '标记「' : '取消「') + cur.name + '」' + (wantLeave ? '请假' : '的请假'));
+          toast(wantLeave ? '已标记「' + cur.name + '」请假' : '已取消「' + cur.name + '」请假', { label:'撤销', fn:undo });
+        });
       return;
     }
     var chip = e.target.closest('.chip');
