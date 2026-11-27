@@ -1358,6 +1358,7 @@
       t.appendChild(b);
     }
     t.classList.add('show');
+    liftToastForPop();  /* 菜单开着时把提示条抬到菜单上方，避免遮住最后几项 */
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function(){ t.classList.remove('show'); }, action ? 6000 : 2200);
   }
@@ -1594,6 +1595,8 @@
     }
   }
   function highlight(el, name, kw){
+    /* 必须清空再重建：chip 是复用的，直接 append 会让搜索时姓名越叠越长 */
+    el.textContent = '';
     if(!kw){ el.textContent = name; return; }
     var lower = name.toLowerCase(), k = kw.toLowerCase(), idx = 0, pos;
     while((pos = lower.indexOf(k, idx)) !== -1){
@@ -2043,18 +2046,43 @@
     };
   }
   var popEl = $('pop');
-  function closePop(){ popEl.classList.remove('show'); popEl.innerHTML = ''; }
-  /* 弹出定位：优先在按钮上方，空间不足改下方；弹出原点对齐触发按钮 */
+  function resetToastPos(){ var t = $('toast'); if(t) t.style.bottom = ''; }
+  /* 菜单开着时把 toast 抬到菜单上方：撤销按钮和菜单最后几项都能点到 */
+  function liftToastForPop(){
+    var pop = $('pop'), t = $('toast');
+    if(!pop || !t || !t.classList.contains('show') || !pop.classList.contains('show')) return;
+    /* 用 style.top 而不是 getBoundingClientRect：菜单入场动画有 scale，
+       动画中量到的 top 偏低，等动画结束菜单长高就会压回 toast 上 */
+    var popTop = parseFloat(pop.style.top);
+    if(isNaN(popTop)) popTop = pop.getBoundingClientRect().top;
+    var maxBottom = window.innerHeight - t.offsetHeight - 8;
+    var bottom = Math.min(maxBottom, Math.max(8, window.innerHeight - popTop + 8));
+    t.style.bottom = Math.max(8, bottom) + 'px';
+  }
+  function closePop(){
+    popEl.classList.remove('show'); popEl.innerHTML = '';
+    popEl.style.maxHeight = ''; popEl.style.overflowY = '';
+    resetToastPos();
+  }
+  /* 弹出定位：贴着按钮上方，不压住底部 dock；空间不足时菜单自身滚动 */
   function positionPop(btn){
     var r = btn.getBoundingClientRect();
+    popEl.style.maxHeight = '';
     var w = popEl.offsetWidth, h = popEl.offsetHeight;
     var left = Math.min(Math.max(8, r.left + r.width/2 - w/2), window.innerWidth - w - 8);
     var top = r.top - h - 10;
-    if(top < 8) top = r.top + r.height + 10;
+    if(top < 8){
+      top = 8;
+      popEl.style.maxHeight = Math.max(120, r.top - 18) + 'px';
+      popEl.style.overflowY = 'auto';
+    }else{
+      popEl.style.overflowY = '';
+    }
     popEl.style.left = left + 'px';
     popEl.style.top = top + 'px';
     var ox = Math.max(0, Math.min(100, (r.left + r.width/2 - left) / w * 100));
     popEl.style.setProperty('--pop-origin', ox + '% ' + (top < r.top ? 100 : 0) + '%');
+    liftToastForPop();
   }
   function openPop(key, btn){
     var items = menus()[key] || [];
