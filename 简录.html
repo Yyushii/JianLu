@@ -446,6 +446,10 @@
     box-shadow:0 8px 24px rgba(0,0,0,.2);display:flex;align-items:center;gap:12px;
   }
   #toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto;}
+  /* 弹窗层级高于 toast：打开弹窗时隐藏旧提示条，避免浮在按钮/输入框上 */
+  .mask.show ~ #toast{opacity:0!important;pointer-events:none!important;}
+  /* 菜单贴满屏幕、上下都放不下提示条时临时隐藏 */
+  #toast.behind-pop{opacity:0!important;pointer-events:none!important;}
   #toast .act{
     background:rgba(255,255,255,.18);border:none;color:#fff;padding:5px 12px;
     border-radius:8px;font-size:13px;font-family:inherit;cursor:pointer;white-space:nowrap;
@@ -522,6 +526,26 @@
     .paste-side .side-actions .btn-primary{flex:1 1 100%;padding:12px;font-size:15px;}
     #pasteBox{min-height:120px;flex:1.2;}
     .preview{min-height:110px;}
+  }
+  /* 超窄手机（≤380px）：统计标签不折行；粘贴页页头改为标题/说明两行 */
+  @media (max-width:380px){
+    .topbar{padding:10px 10px;gap:6px;}
+    .pills{gap:6px;}
+    .pill{padding:7px 5px 8px;}
+    .pill .k{font-size:11px;white-space:nowrap;}
+    .pill .v{font-size:23px;}
+    .view-tools button{width:30px;height:30px;}
+    .page-head{flex-wrap:wrap;gap:8px;padding:10px 12px;}
+    .page-head h2{font-size:15px;white-space:nowrap;}
+    .page-head .sub{flex:1 1 100%;order:3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .page-head > span:not(.sub){display:none;}
+    .page-head .btn-sm{padding:5px 9px;font-size:12px;}
+  }
+  /* 大屏/超宽：内容区适度放宽，字号跟着放大，避免小字挤在中间 */
+  @media (min-width:1800px){
+    .app{max-width:1120px;padding-top:28px;}
+    .chip .name{font-size:18px;}
+    .dock-btn{font-size:12.5px;padding:8px 13px;}
   }
   /* ---------- 实时共享房间 ---------- */
   .roomchip{
@@ -2129,8 +2153,12 @@
     };
   }
   var popEl = $('pop');
-  function resetToastPos(){ var t = $('toast'); if(t) t.style.bottom = ''; }
-  /* 菜单开着时把 toast 抬到菜单上方：撤销按钮和菜单最后几项都能点到 */
+  function resetToastPos(){
+    var t = $('toast');
+    if(t){ t.style.bottom = ''; t.classList.remove('behind-pop'); }
+  }
+  /* 菜单开着时给 toast 让位：优先放菜单上方；上方放不下就放下方；
+     两侧都放不下（菜单贴满屏幕）时临时隐藏，关闭菜单后恢复 */
   function liftToastForPop(){
     var pop = $('pop'), t = $('toast');
     if(!pop || !t || !t.classList.contains('show') || !pop.classList.contains('show')) return;
@@ -2138,9 +2166,18 @@
        动画中量到的 top 偏低，等动画结束菜单长高就会压回 toast 上 */
     var popTop = parseFloat(pop.style.top);
     if(isNaN(popTop)) popTop = pop.getBoundingClientRect().top;
-    var maxBottom = window.innerHeight - t.offsetHeight - 8;
-    var bottom = Math.min(maxBottom, Math.max(8, window.innerHeight - popTop + 8));
-    t.style.bottom = Math.max(8, bottom) + 'px';
+    var popBottom = popTop + pop.offsetHeight;
+    var th = t.offsetHeight, bottom;
+    if(popTop - 8 >= th + 8){
+      bottom = window.innerHeight - popTop + 8;                    /* 菜单上方 */
+    }else if(window.innerHeight - popBottom - 8 >= th + 8){
+      bottom = window.innerHeight - (popBottom + 8 + th);          /* 菜单下方 */
+    }else{
+      t.classList.add('behind-pop');
+      return;
+    }
+    t.classList.remove('behind-pop');
+    t.style.bottom = Math.max(8, Math.min(window.innerHeight - th - 8, bottom)) + 'px';
   }
   function closePop(){
     popEl.classList.remove('show'); popEl.innerHTML = '';
