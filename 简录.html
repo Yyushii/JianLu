@@ -720,6 +720,129 @@
 <div class="mask" id="mask"><div class="dialog" id="dialog"></div></div>
 <div id="toast"></div>
 
+<!-- 内置的标准 JSON 格式说明（「设置 → 保存 JSON 格式说明」直接导出为 .md 文件） -->
+<script type="text/plain" id="jsonDocMd"># 简录 · 标准 JSON 导入格式说明
+
+这份说明用于把外部名单数据交给其他 AI，请它整理成 JSON 文件，然后**直接导入简录**。文件应为 UTF-8 编码（不带 BOM），扩展名 `.json`。
+
+---
+
+## 1. 最简模板（可直接复制给 AI）
+
+```json
+{
+  "version": 1,
+  "people": [
+    { "name": "张三", "done": false, "leave": false, "note": "" }
+  ]
+}
+```
+
+---
+
+## 2. 字段规范
+
+| 字段 | 类型 | 是否必填 | 说明 |
+| --- | --- | --- | --- |
+| `version` | 整数 | 是 | 固定填 `1`，表示当前格式版本 |
+| `people` | 数组 | 是 | 人员列表，数组顺序即名单顺序 |
+| `people[].name` | 字符串 | 是 | 姓名，不能为空。保留原始写法，不要自行改名或合并同名 |
+| `people[].done` | 布尔值 | 是 | `true` = 已登记，`false` = 未登记。**必须是 `true`/`false`，不能写成 `"true"`/`1`/`是`** |
+| `people[].leave` | 布尔值 | 是 | `true` = 请假，`false` = 未请假。与 `done` 相互独立 |
+| `people[].note` | 字符串 | 是 | 备注，没有就写空字符串 `""`。建议不超过 200 字（与软件内输入上限一致） |
+
+**要点：`done` 与 `leave` 是两个独立开关。** 一个人「原本已登记，后来请假了」应写成 `done: true, leave: true`——软件里他会整体变灰，但原本的登记标记仍然保留，不会把登记状态改掉。
+
+---
+
+## 3. 常见原文 → 字段转换规则
+
+| 原始数据里的写法 | 转成 |
+| --- | --- |
+| 已登记、已到、到场、√、✓、1、是、已确认 | `done: true` |
+| 未登记、未到、缺席、×、0、否、空、待确认 | `done: false` |
+| 请假、事假、病假、假、休、L | `leave: true` |
+| 没写请假、正常、空 | `leave: false` |
+| 姓名后面的括号备注、电话、学号、角色等 | 放进 `note`，不要写进 `name` |
+| 完全不知道登记状态 | `done: false`（保守处理），不要把不确定的写成 `true` |
+| 完全不知道是否请假 | `leave: false` |
+
+---
+
+## 4. 完整示例
+
+```json
+{
+  "version": 1,
+  "people": [
+    { "name": "李仲洲", "done": true,  "leave": false, "note": "班长，138xxxx" },
+    { "name": "魏童琳", "done": true,  "leave": true,  "note": "病假，周五销假" },
+    { "name": "李向桓", "done": false, "leave": false, "note": "" },
+    { "name": "李洪毅（学习委员）", "done": false, "leave": false, "note": "需补交材料" }
+  ]
+}
+```
+
+说明：
+- 魏童琳「已登记 + 请假」是合法的：`done: true` 且 `leave: true`。
+- 第四个人的括号内容保留在 `name` 里也可以；如果希望姓名干净，可写成 `name: "李洪毅"`、`note: "学习委员；需补交材料"`，由你决定，但**不要两种写法混用在同一份数据里**。
+
+---
+
+## 5. 给其他 AI 的提示词模板（直接复制）
+
+> 请把下面的名单整理成严格的 JSON 文件。
+>
+> 要求：
+> 1. 只输出 JSON 本身，不要输出解释、注释、Markdown 代码块标记或多余文字。
+> 2. 顶层结构必须是 `{"version": 1, "people": [...]}`，其中 `version` 固定为 1。
+> 3. `people` 数组里每个人必须且只能包含四个字段：`name`、`done`、`leave`、`note`。
+> 4. `name` 是字符串，保留原始姓名，不要改名、不要合并同名。
+> 5. `done` 和 `leave` 必须是布尔值 `true` 或 `false`，不能加引号，不能写 1/0 或中文。
+> 6. 登记状态映射：已到/已登记/√/1 → `done: true`；未到/未登记/×/0/空白 → `done: false`。请假映射：请假/病假/事假/假 → `leave: true`，否则 `leave: false`。两者独立判断，可以同时为 true。无法判断时一律填 `false`。
+> 7. `note` 是字符串，放补充说明（电话、学号、角色、备注等），没有就填 `""`，不超过 200 字。
+> 8. 输出为 UTF-8 编码，不要 BOM，不要尾随逗号。
+>
+> 下面是原始名单：
+> 【在这里粘贴你的名单数据】
+
+---
+
+## 6. 导入步骤
+
+1. 把 AI 返回的 JSON 内容保存为 `.json` 文件（例如 `名单.json`，UTF-8 编码）。
+2. 打开简录 → 点底部「设置」→「从备份导入」。
+3. 选中这个 `.json` 文件 → 弹窗确认后，名单会被**整体替换**（当前所有名单都会被覆盖）。
+4. 导入后名单名默认为「未命名名单」，可在顶部名单栏重命名。
+
+> 提醒：导入会替换当前全部名单，建议先在「设置 → 导出备份文件」保存一份现有数据。
+
+---
+
+## 7. 常见错误（会导致导入失败或数据不对）
+
+- ❌ 用字符串或数字表示布尔值：`"done": "true"`、`"leave": 1`
+- ❌ 字段名写错：`status`、`isDone`、`isLeave`、`remark`（正确是 `done`、`leave`、`note`）
+- ❌ JSON 里有注释、尾随逗号，或者外面包了 ```json 代码块标记
+- ❌ 把整个名单写成一行字符串，或把 `people` 写成对象而不是数组
+- ❌ 文件带 UTF-8 BOM（`JSON.parse` 会失败）
+- ❌ 把「请假」当成第三种登记状态写进 `done`（请假请用 `leave: true`）
+
+导入前快速自检：文件能被任意 JSON 校验器解析；`people` 是数组；每个人的四个字段齐全且类型正确。
+
+---
+
+## 8. 与软件备份文件的关系
+
+软件自己导出的备份文件结构更大：
+
+```json
+{ "v": 3, "activeId": "...", "lists": [ { "id": "...", "name": "...", "people": [ ... ] } ] }
+```
+
+人员对象同样是 `name` / `done` / `leave` / `note` 四个字段。**本文档的标准格式可以直接导入**（软件会识别 `people` 数组并自动建一个名单）；备份文件则用于完整还原多个名单和界面设置。两者不要混淆。
+</script>
+
 <script>
 (function(){
   'use strict';
@@ -1140,6 +1263,14 @@
     downloadBlob(new Blob([JSON.stringify(snapshot(), null, 2)], { type:'application/json' }),
                  '简录_备份_' + fileStamp() + '.json');
     if(!isNative()) toast('备份文件已导出');
+  }
+  /* 把内置的标准 JSON 格式说明保存成本地 .md 文件（APP 内走原生保存到下载目录） */
+  function saveJsonDoc(){
+    var el = $('jsonDocMd');
+    var text = el ? el.textContent.replace(/^\n+|\n+$/g, '') + '\n' : '';
+    if(!text.trim()){ toast('格式说明内容缺失'); return; }
+    downloadBlob(new Blob([text], { type:'text/markdown;charset=utf-8' }), '简录_标准JSON格式说明.md');
+    if(!isNative()) toast('格式说明已保存');
   }
   function importBackup(){
     var inp = document.createElement('input');
@@ -2147,6 +2278,7 @@
         { i:'savefile', t:'导出备份文件', f:exportBackup },
         { i:'openfile', t:'从备份导入', f:importBackup },
         { i:'copy', t:'导出 CSV 表格', f:exportCsv },
+        { i:'savefile', t:'保存 JSON 格式说明', f:saveJsonDoc },
         { sep:true },
         { i:'trash', t:'清空所有人员', f:clearAll, danger:true }
       ]
