@@ -282,7 +282,7 @@
   #list{display:flex;flex-wrap:wrap;gap:10px;padding:18px;min-height:210px;align-content:flex-start;}
   .chip{
     position:relative;overflow:hidden;
-    display:inline-flex;align-items:center;gap:9px;border:1px solid var(--chip-border);
+    display:inline-flex;align-items:center;flex-wrap:wrap;gap:9px;border:1px solid var(--chip-border);
     background:var(--chip-bg);
     border-radius:12px;padding:9px 10px 9px 12px;cursor:pointer;user-select:none;
     transition:transform 160ms var(--ease-out),background-color 200ms var(--ease-out),border-color 200ms var(--ease-out),color 200ms var(--ease-out),box-shadow 200ms var(--ease-out);
@@ -322,6 +322,12 @@
   .chip.leave .name{color:var(--chip-leave-fg);text-decoration-color:transparent;}
   .chip.leave .idx{color:var(--chip-leave-fg);}
   .chip.leave .lv{background:var(--chip-leave-fg);color:#fff;border-color:var(--chip-leave-fg);}
+  /* 备注：有内容时占满第二行，没内容时不占高度 */
+  .chip .note{
+    flex:0 0 100%;margin-top:-3px;font-size:11.5px;font-weight:400;line-height:1.45;
+    color:var(--muted);word-break:break-word;white-space:pre-wrap;
+  }
+  .chip.leave .note{color:var(--chip-leave-fg);}
   .chip mark{background:var(--mark-bg);color:inherit;border-radius:3px;padding:0 1px;}
   .chip .del{
     border:none;background:var(--del-bg);color:var(--del-fg);border-radius:7px;width:24px;height:24px;
@@ -337,6 +343,15 @@
     transition:background-color 140ms var(--ease-out),border-color 140ms var(--ease-out),color 140ms var(--ease-out);
   }
   .chip .lv:hover{border-color:var(--muted);color:var(--text);}
+  /* 备注按钮：「备」= 无备注，「备·」= 有备注，和请假按钮并排 */
+  .chip .nt{
+    border:1px solid var(--line-strong);background:transparent;color:var(--muted);border-radius:7px;
+    width:24px;height:24px;font-size:11px;font-weight:700;line-height:1;cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;padding:0;flex:none;
+    transition:background-color 140ms var(--ease-out),border-color 140ms var(--ease-out),color 140ms var(--ease-out);
+  }
+  .chip .nt:hover{border-color:var(--muted);color:var(--text);}
+  .chip .nt.has{background:var(--primary-soft);border-color:var(--primary);color:var(--primary);}
   .chip.next{border-color:var(--primary);box-shadow:0 0 0 3px rgba(37,99,235,.20);}
   .switch{
     display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);
@@ -719,7 +734,7 @@
       name: name.slice(0, 20),
       people: (Array.isArray(d.people) ? d.people : []).map(function(p, i){
         return { id: p.id || ('p' + i + '_' + Math.random().toString(36).slice(2,7)),
-                 name: String(p.name || ''), done: !!p.done, leave: !!p.leave };
+                 name: String(p.name || ''), done: !!p.done, leave: !!p.leave, note: String(p.note || '') };
       }).filter(function(p){ return p.name; }),
       doneLabel: d.doneLabel || DEFAULTS.doneLabel,
       undoneLabel: d.undoneLabel || DEFAULTS.undoneLabel,
@@ -769,7 +784,7 @@
   /* ---------- 撤销栈 ---------- */
   function pushUndo(){
     undoStack.push({
-      people: state.people.map(function(p){ return { id:p.id, name:p.name, done:p.done, leave:!!p.leave }; }),
+      people: state.people.map(function(p){ return { id:p.id, name:p.name, done:p.done, leave:!!p.leave, note:String(p.note||'') }; }),
       doneLabel: state.doneLabel,
       undoneLabel: state.undoneLabel
     });
@@ -861,7 +876,7 @@
     if(Array.isArray(d.people)){
       state.people = d.people.map(function(p,i){
         return { id:p.id || ('p'+i+'_'+Math.random().toString(36).slice(2,7)),
-                 name:String(p.name||''), done:!!p.done, leave:!!p.leave };
+                 name:String(p.name||''), done:!!p.done, leave:!!p.leave, note:String(p.note||'') };
       }).filter(function(p){ return p.name; });
     }
     state.doneLabel = d.doneLabel || DEFAULTS.doneLabel;
@@ -923,7 +938,7 @@
     return restored;
   }
   function encodeData(){
-    var json = JSON.stringify({ p:state.people.map(function(x){ return [x.name, x.done?1:0, x.leave?1:0]; }),
+    var json = JSON.stringify({ p:state.people.map(function(x){ return [x.name, x.done?1:0, x.leave?1:0, String(x.note||'')]; }),
                                 d:state.doneLabel, u:state.undoneLabel });
     return btoa(unescape(encodeURIComponent(json)));
   }
@@ -931,7 +946,7 @@
     var d = JSON.parse(decodeURIComponent(escape(atob(b64))));
     return {
       people: (d.p||[]).map(function(a,i){
-        return { id:'s'+i+'_'+Math.random().toString(36).slice(2,7), name:String(a[0]), done:a[1]===1, leave:a[2]===1 };
+        return { id:'s'+i+'_'+Math.random().toString(36).slice(2,7), name:String(a[0]), done:a[1]===1, leave:a[2]===1, note:String(a[3]||'') };
       }),
       doneLabel: d.d || DEFAULTS.doneLabel,
       undoneLabel: d.u || DEFAULTS.undoneLabel
@@ -1427,6 +1442,27 @@
       });
     });
   }
+  /* 备注编辑：返回 null=取消，字符串=新备注（空串表示清除） */
+  function noteDlg(name, oldNote){
+    return new Promise(function(resolve){
+      var answered = false;
+      openModal({
+        title: '备注 · ' + name,
+        body: '<div class="field" style="margin:0;"><label for="__noteInput">给「' + esc(name) + '」加备注（留空即清除）</label>' +
+              '<textarea id="__noteInput" rows="4" maxlength="200" placeholder="例如：班长 / 138xxxx / 需补交材料">' + esc(oldNote || '') + '</textarea>' +
+              '<span class="hint" style="display:block;font-size:12px;color:var(--muted);margin-top:5px;">最多 200 字 · 共享房间会同步给房间成员</span></div>',
+        buttons: [
+          { text:'取消', onClick: function(){ if(!answered){ answered = true; resolve(null); } } },
+          { text:'保存', cls:'btn-primary', onClick: function(dlg){
+              if(answered) return;
+              answered = true;
+              resolve((dlg.querySelector('#__noteInput').value || '').trim().slice(0, 200));
+            } }
+        ]
+      });
+      setTimeout(function(){ var t = $('__noteInput'); if(t) t.focus(); }, 30);
+    });
+  }
 
   /* ========== 拼音（常用人名用字） ========== */
   var PY = (function(){
@@ -1555,7 +1591,7 @@
       if(!allowDup && (hasName(n) || seen[n])){ skipped++; return; }
       seen[n] = 1;
       var id = 'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-      state.people.push({ id:id, name:n, done:false, leave:false });
+      state.people.push({ id:id, name:n, done:false, leave:false, note:'' });
       addedIds.push(id);
       added++;
     });
@@ -1640,6 +1676,12 @@
     highlight(nm, p.name, kw);
     chip.appendChild(nm);
 
+    var nt = document.createElement('button');
+    nt.className = 'nt' + (p.note ? ' has' : ''); nt.type = 'button';
+    nt.textContent = p.note ? '备·' : '备';
+    nt.title = p.note ? ('编辑备注：' + p.note) : '添加备注'; nt.dataset.note = p.id;
+    chip.appendChild(nt);
+
     var lv = document.createElement('button');
     lv.className = 'lv'; lv.type = 'button'; lv.textContent = p.leave ? '销' : '假';
     lv.title = p.leave ? '取消请假' : '标记为请假'; lv.dataset.leave = p.id;
@@ -1649,6 +1691,11 @@
     del.className = 'del'; del.type = 'button'; del.textContent = '×';
     del.title = '删除'; del.dataset.del = p.id;
     chip.appendChild(del);
+
+    var noteEl = document.createElement('span');
+    noteEl.className = 'note'; noteEl.textContent = p.note || '';
+    noteEl.style.display = p.note ? '' : 'none';
+    chip.appendChild(noteEl);
     return chip;
   }
   function exitChip(el){
@@ -1713,6 +1760,14 @@
         if(idxEl) idxEl.textContent = (i+1) + '.';
         var nmEl = el.querySelector('.name');
         if(nmEl) highlight(nmEl, p.name, kw);
+        var ntEl = el.querySelector('.nt');
+        if(ntEl){
+          ntEl.textContent = p.note ? '备·' : '备';
+          ntEl.title = p.note ? ('编辑备注：' + p.note) : '添加备注';
+          ntEl.classList.toggle('has', !!p.note);
+        }
+        var noteEl = el.querySelector('.note');
+        if(noteEl){ noteEl.textContent = p.note || ''; noteEl.style.display = p.note ? '' : 'none'; }
       }
       if(stagger[p.id] !== undefined){
         el.classList.add('enter');
@@ -1750,6 +1805,26 @@
           logRoom('del', '删除「' + person.name + '」');
           toast('已删除「' + person.name + '」', { label:'撤销', fn:undo });
         });
+      return;
+    }
+    /* 备注按钮：弹编辑框；确认后按 id 重取，避免共享拉取竞态 */
+    var ntBtn = e.target.closest('[data-note]');
+    if(ntBtn){
+      e.stopPropagation();
+      var nid = ntBtn.dataset.note;
+      var np = state.people.filter(function(x){ return x.id === nid; })[0];
+      if(!np) return;
+      noteDlg(np.name, np.note).then(function(val){
+        if(val === null) return;
+        var cur = state.people.filter(function(x){ return x.id === nid; })[0];
+        if(!cur){ toast('该人员已不在当前名单中'); return; }
+        if(cur.note === val) return;
+        pushUndo();
+        cur.note = val;
+        save(); render();
+        logRoom('note', (val ? '修改「' : '清除「') + cur.name + '」' + (val ? '备注' : '的备注'));
+        toast(val ? '已保存「' + cur.name + '」的备注' : '已清除「' + cur.name + '」的备注', { label:'撤销', fn:undo });
+      });
       return;
     }
     /* 请假按钮：与登记状态正交；先确认再切换，确认后按 id 重取，避免共享拉取竞态 */
@@ -1936,7 +2011,7 @@
     if(!$('allowDup').checked && hasName(name)){ toast('「' + name + '」已存在'); return; }
     pushUndo();
     var id = 'o'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-    state.people.push({ id:id, name:name, done:false, leave:false });
+    state.people.push({ id:id, name:name, done:false, leave:false, note:'' });
     save(); render({ newIds:[id] });
     logRoom('addone', '添加「' + name + '」');
     toast('已添加「' + name + '」');
@@ -2136,15 +2211,16 @@
               : state.filter === 'undone' ? (state.undoneLabel + '人员') : '全部人员';
     if(state.search.trim()) scope += '（搜索：' + esc(state.search.trim()) + '）';
     var chips = items.map(function(p){
+      var noteHtml = p.note ? '<div style="font-size:12px;font-weight:400;color:#8a94a6;margin-top:4px;line-height:1.4;white-space:pre-wrap;">' + esc(p.note) + '</div>' : '';
       if(p.leave){
         return '<span style="display:inline-block;padding:7px 13px;border-radius:10px;background:#edf0f4;border:1px solid #d9dee6;' +
-          'color:#98a1af;font-size:15px;font-weight:600;margin:0 10px 10px 0;">' + esc(p.name) + '（假）</span>';
+          'color:#98a1af;font-size:15px;font-weight:600;margin:0 10px 10px 0;">' + esc(p.name) + '（假）' + noteHtml + '</span>';
       }
       return p.done
         ? '<span style="display:inline-block;padding:7px 13px;border-radius:10px;background:#f3f5f8;border:1px solid #e4e8ee;' +
-          'color:#9aa3af;text-decoration:line-through;font-size:15px;font-weight:600;margin:0 10px 10px 0;">' + esc(p.name) + '</span>'
+          'color:#9aa3af;text-decoration:line-through;font-size:15px;font-weight:600;margin:0 10px 10px 0;">' + esc(p.name) + noteHtml + '</span>'
         : '<span style="display:inline-block;padding:7px 13px;border-radius:10px;background:#ffffff;border:1px solid #dbe2ee;' +
-          'color:#1f2937;font-size:15px;font-weight:600;margin:0 10px 10px 0;">' + esc(p.name) + '</span>';
+          'color:#1f2937;font-size:15px;font-weight:600;margin:0 10px 10px 0;">' + esc(p.name) + noteHtml + '</span>';
     }).join('');
     return '<div style="font-family:' + FONT + ';background:#ffffff;padding:26px 26px 22px;">'
       + '<div style="display:flex;align-items:flex-end;justify-content:space-between;">'
@@ -2215,7 +2291,10 @@
     var leaveN = state.people.filter(function(p){ return p.leave; }).length;
     if(leaveN) summary += '，请假 ' + leaveN + ' 人';
     var full = '简录\n' + summary + '\n\n'
-             + state.people.map(function(p){ return p.leave ? ('△ ' + p.name + '（请假）') : ((p.done ? '☑ ' : '☐ ') + p.name); }).join('\n');
+             + state.people.map(function(p){
+                 var line = p.leave ? ('△ ' + p.name + '（请假）') : ((p.done ? '☑ ' : '☐ ') + p.name);
+                 return line + (p.note ? ('｜' + p.note.replace(/\s+/g, ' ')) : '');
+               }).join('\n');
     var url = shareUrl();
     if(window.Android && window.Android.shareText){ window.Android.shareText(full + '\n' + url); return; }
     if(navigator.share){
@@ -2261,9 +2340,9 @@
     }).catch(function(){ toast('截图失败，请更换浏览器重试'); });
   }
   function csvText(){
-    var rows = [['序号', '姓名', '状态']];
+    var rows = [['序号', '姓名', '状态', '备注']];
     state.people.forEach(function(p, i){
-      rows.push([i + 1, p.name, p.leave ? '请假' : (p.done ? state.doneLabel : state.undoneLabel)]);
+      rows.push([i + 1, p.name, p.leave ? '请假' : (p.done ? state.doneLabel : state.undoneLabel), p.note || '']);
     });
     return '\ufeff' + rows.map(function(r){
       return r.map(function(c){
@@ -2389,6 +2468,7 @@
     invert:  ['反转状态', 'var(--ok)'],
     leave:   ['请假标记', 'var(--muted)'],
     cleave:  ['取消请假', 'var(--muted)'],
+    note:    ['备注', 'var(--primary)'],
     clear:   ['清空名单', 'var(--danger)'],
     newlist: ['新建名单', 'var(--primary)'],
     rename:  ['重命名名单', 'var(--primary)'],
@@ -2501,7 +2581,7 @@
         return {
           id: l.id, name: l.name, doneLabel: l.doneLabel, undoneLabel: l.undoneLabel,
           people: l.people.map(function(p, i){
-            return { id: p.id, name: p.name, done: !!p.done, leave: !!p.leave, pos: i };
+            return { id: p.id, name: p.name, done: !!p.done, leave: !!p.leave, note: String(p.note || ''), pos: i };
           })
         };
       })
@@ -2524,7 +2604,8 @@
     Object.keys(cp).forEach(function(k){
       var c = cp[k], p = pp[k];
       if(!p) d.newPeople.push(c);
-      else if(c.p.name !== p.p.name || c.p.done !== p.p.done || !!c.p.leave !== !!p.p.leave || c.p.pos !== p.p.pos) d.editPeople.push(c);
+      else if(c.p.name !== p.p.name || c.p.done !== p.p.done || !!c.p.leave !== !!p.p.leave ||
+              String(c.p.note||'') !== String(p.p.note||'') || c.p.pos !== p.p.pos) d.editPeople.push(c);
     });
     Object.keys(pp).forEach(function(k){ if(!cp[k]) d.delPeople.push(pp[k]); });
     return d;
@@ -2561,7 +2642,7 @@
     if(listRows.length) ops.push(sync.cloud.database.from('rollcall_lists').upsert(listRows));
     var peopleRows = d.newPeople.concat(d.editPeople).map(function(x){
       return { room_code:code, list_id:x.list, person_id:x.p.id, name:x.p.name,
-               done:x.p.done, leave:!!x.p.leave, pos:x.p.pos, updated_at:new Date().toISOString() };
+               done:x.p.done, leave:!!x.p.leave, note:String(x.p.note||''), pos:x.p.pos, updated_at:new Date().toISOString() };
     });
     if(peopleRows.length) ops.push(sync.cloud.database.from('rollcall_people').upsert(peopleRows));
     if(!ops.length){ sync.lastPushed = cur; updateRoomChip(); return Promise.resolve(); }
@@ -2588,7 +2669,7 @@
       .map(function(l){
         var ps = prows.filter(function(r){ return r.list_id === l.list_id; })
           .sort(function(a,b){ return (a.pos - b.pos) || (a.person_id < b.person_id ? -1 : 1); })
-          .map(function(r){ return [r.person_id, r.name, r.done ? 1 : 0, r.pos]; });
+          .map(function(r){ return [r.person_id, r.name, r.done ? 1 : 0, r.leave ? 1 : 0, String(r.note || ''), r.pos]; });
         return [l.list_id, l.name, l.done_label, l.undone_label, ps];
       });
     return JSON.stringify(ls);
@@ -2677,14 +2758,14 @@
         .sort(function(a,b){ return (a.pos - b.pos) || (a.person_id < b.person_id ? -1 : 1); })
         .map(function(r){
           var lp = pendPerson[lr.list_id + '|' + r.person_id];
-          return lp ? { id: lp.id, name: lp.name, done: lp.done, leave: !!lp.leave }
-                    : { id: r.person_id, name: r.name, done: !!r.done, leave: !!r.leave };
+          return lp ? { id: lp.id, name: lp.name, done: lp.done, leave: !!lp.leave, note: String(lp.note||'') }
+                    : { id: r.person_id, name: r.name, done: !!r.done, leave: !!r.leave, note: String(r.note||'') };
         });
       if(loc){
         loc.people.forEach(function(lp){
           var k = lr.list_id + '|' + lp.id;
           if(pendPerson[k] && !people.some(function(x){ return x.id === lp.id; }))
-            people.push({ id: lp.id, name: lp.name, done: lp.done, leave: !!lp.leave });
+            people.push({ id: lp.id, name: lp.name, done: lp.done, leave: !!lp.leave, note: String(lp.note||'') });
         });
       }
       var meta = pendList[lr.list_id] || lr;
@@ -2720,7 +2801,7 @@
       return {
         id:l.id, name:l.name, doneLabel:l.doneLabel, undoneLabel:l.undoneLabel,
         people: l.people.filter(function(p){ return !pendPerson[l.id + '|' + p.id]; })
-                        .map(function(p, i){ return { id:p.id, name:p.name, done:p.done, leave:!!p.leave, pos:i }; })
+                        .map(function(p, i){ return { id:p.id, name:p.name, done:p.done, leave:!!p.leave, note:String(p.note||''), pos:i }; })
       };
     }).filter(function(l){ return !pendList[l.id]; });
     sync.lastPushed = eq;
